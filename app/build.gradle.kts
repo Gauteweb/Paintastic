@@ -20,12 +20,15 @@ android {
         applicationId = "app.paintastic"
         minSdk = 28
         targetSdk = 35
-        versionCode = 15 // må alltid øke, uansett hva versionName er
-        versionName = "1.2"
+        versionCode = 16 // må alltid øke, uansett hva versionName er
+        versionName = "1.3"
     }
 
     buildTypes {
+        // Bare utgivelsene ser etter ny versjon, så utvikling og tester ikke spør GitHub
+        debug { buildConfigField("boolean", "UPDATE_CHECK", "false") }
         release {
+            buildConfigField("boolean", "UPDATE_CHECK", "true")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -52,7 +55,7 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
-                it.maxParallelForks = 2 // data- og skjermtestene samtidig
+                it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4) // én testklasse i hver
                 // Skjermtesten tegner skjermbilder til app/build/screenshots
                 it.systemProperty("roborazzi.test.record", "true")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")

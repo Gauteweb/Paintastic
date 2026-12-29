@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ingen tilgang til internett: helseopplysningene blir på telefonen. -->
+<!-- Helseopplysningene blir på telefonen. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Bare for å spørre GitHub om det finnes en ny versjon, se UpdateChecker.kt -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Den daglige påminnelsen: vise varsel, og sette den opp igjen etter omstart -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

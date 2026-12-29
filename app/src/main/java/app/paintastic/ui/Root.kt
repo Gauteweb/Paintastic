@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.paintastic.R
+import app.paintastic.data.AvailableUpdate
 import app.paintastic.data.EntryStore
 import app.paintastic.data.onlyShowing
 import kotlinx.coroutines.launch
@@ -68,7 +69,7 @@ private enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
 }
 
 @Composable
-fun PaintasticRoot(store: EntryStore, clock: () -> LocalDateTime = LocalDateTime::now) {
+fun PaintasticRoot(store: EntryStore, update: AvailableUpdate? = null, clock: () -> LocalDateTime = LocalDateTime::now) {
     PaintasticTheme {
         Box(Modifier.fillMaxSize().background(PT.Bg)) {
             PT.background?.let { image ->
@@ -87,7 +88,7 @@ fun PaintasticRoot(store: EntryStore, clock: () -> LocalDateTime = LocalDateTime
             if (showSettings) {
                 SettingsScreen(onClose = { showSettings = false })
             } else {
-                saved.SaveableStateProvider("main") { MainScaffold(store, clock, onSettings = { showSettings = true }) }
+                saved.SaveableStateProvider("main") { MainScaffold(store, update, clock, onSettings = { showSettings = true }) }
             }
         }
     }
@@ -108,7 +109,7 @@ fun PTopBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
 }
 
 @Composable
-private fun MainScaffold(store: EntryStore, clock: () -> LocalDateTime, onSettings: () -> Unit) {
+private fun MainScaffold(store: EntryStore, update: AvailableUpdate?, clock: () -> LocalDateTime, onSettings: () -> Unit) {
     val all by store.entries.collectAsStateWithLifecycle()
     // Skjulte plager vises ingen steder, men ligger fortsatt i lageret
     val visible = SymptomNames.visible
@@ -154,7 +155,7 @@ private fun MainScaffold(store: EntryStore, clock: () -> LocalDateTime, onSettin
         // Sveip til siden bytter fane, som i Feditastic
         HorizontalPager(pager, Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize()) { page ->
             when (Tab.entries[page]) {
-                Tab.REGISTER -> RegisterScreen(entries, today, clock, onAdd = store::add, onDelete = store::delete)
+                Tab.REGISTER -> RegisterScreen(entries, today, update, clock, onAdd = store::add, onDelete = store::delete)
                 Tab.WEEK -> ChartScreen(entries, today, ChartKind.WEEK)
                 Tab.MONTH -> ChartScreen(entries, today, ChartKind.MONTH)
                 Tab.ANALYSIS -> AnalysisScreen(entries, today)

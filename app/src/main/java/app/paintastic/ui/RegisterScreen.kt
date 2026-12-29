@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.paintastic.R
+import app.paintastic.data.AvailableUpdate
 import app.paintastic.data.Meal
 import app.paintastic.data.PainEntry
 import app.paintastic.data.Symptom
@@ -78,6 +79,7 @@ private enum class Picker { DATE, START, END }
 fun RegisterScreen(
     entries: List<PainEntry>,
     today: LocalDate,
+    update: AvailableUpdate?,
     clock: () -> LocalDateTime,
     onAdd: (PainEntry) -> Unit,
     onDelete: (String) -> Unit,
@@ -130,6 +132,7 @@ fun RegisterScreen(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (update != null) item { UpdateBanner(update) }
         item {
             Panel {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

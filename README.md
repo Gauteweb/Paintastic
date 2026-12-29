@@ -24,6 +24,7 @@ and for seeing whether there is a pattern. The app has an English and a Norwegia
 **Make it your own**
 - Up to five symptoms, with names and colours you choose. Clear a name to hide the symptom; its entries are kept.
 - A daily reminder at a time you choose.
+- "Update available" is shown at the top of the first tab when there is a newer release here on GitHub.
 - Themes: Pink (default), Dark pink, Dark, Light, or Automatic, which follows the phone's dark mode.
 - Your own background image, and three text sizes.
 
@@ -31,7 +32,12 @@ The app is in Norwegian when Norwegian is the phone's first language, and in Eng
 
 ## Privacy
 
-Everything you log stays on your phone. The app has no internet access, no account, no ads and no tracking.
+Everything you log stays on your phone. There is no account, no ads and no tracking.
+
+The app uses the internet for one thing only: asking GitHub for the number of the latest version, when it starts and
+at most once a day after that. Nothing about you or your entries is sent, but GitHub sees your IP address, as with any
+request.
+
 Background images are chosen with Android's own photo picker, so the app only sees the one image you pick.
 
 There is no backup: **uninstalling the app or losing the phone deletes your entries.** Updating the app keeps them.
@@ -71,6 +77,7 @@ source code is in `app/src/main/java/app/paintastic/`:
 
 - `data/` – entries, statistics, analysis and settings
 - `ui/` – screens, theme and components
+- `data/UpdateChecker.kt` – looks for new releases; only active in release builds
 - `Reminder.kt` – the daily reminder
 
 The code comments are in Norwegian.

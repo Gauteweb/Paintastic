@@ -109,6 +109,7 @@
     <string name="reminder_open_settings">Åpne varselinnstillinger</string>
     <string name="reminder_notification_title">Har du hatt vondt i dag?</string>
     <string name="reminder_notification_text">Trykk for å registrere.</string>
+    <string name="update_available">Oppdatering tilgjengelig</string>
     <string name="version">Versjon %1$s</string>
     <string name="developed_by">Utviklet av Gaute Holmin</string>
     <string name="choose_color">Velg farge, nå %1$s</string>

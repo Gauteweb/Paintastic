@@ -10,8 +10,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import app.paintastic.data.Background
 import app.paintastic.data.Settings
 import app.paintastic.ui.AppTheme
@@ -40,7 +44,10 @@ class MainActivity : ComponentActivity() {
         SymptomNames.load()
         SymptomColors.load()
         PT.systemDark = resources.configuration.isNightModeActiveCompat()
-        val store = (application as PaintasticApp).store
+        val app = application as PaintasticApp
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { app.updates.checkIfDue() }
+        }
 
         setContent {
             // Følger telefonens lyse/mørke modus når temaet er «Automatisk»
@@ -55,7 +62,8 @@ class MainActivity : ComponentActivity() {
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            PaintasticRoot(store)
+            val update by app.updates.update.collectAsStateWithLifecycle()
+            PaintasticRoot(app.store, update = update)
         }
     }
 
