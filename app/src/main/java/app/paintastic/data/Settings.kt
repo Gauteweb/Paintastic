@@ -13,6 +13,9 @@ object Settings {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     }
 
+    /** Tilbake til slik appen var da den ble installert. */
+    fun clear() = prefs.edit { clear() }
+
     var theme: String?
         get() = prefs.getString("theme", null)
         set(value) = prefs.edit { putString("theme", value) }
@@ -22,6 +25,11 @@ object Settings {
         set(value) = prefs.edit { putString("fontSize", value) }
 
     fun symptomName(symptom: Symptom): String? = prefs.getString("name_${symptom.name}", null)
+
+    /** KI-appen som ble brukt sist. */
+    var aiApp: String?
+        get() = prefs.getString("aiApp", null)
+        set(value) = prefs.edit { putString("aiApp", value) }
 
     var reminderOn: Boolean
         get() = prefs.getBoolean("reminderOn", false)

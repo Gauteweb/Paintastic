@@ -26,6 +26,13 @@ class EntryStore(private val file: File) {
 
     fun delete(id: String) = replace(state.value.filterNot { it.id == id })
 
+    /** Sletter alt, også uleselige filer som er tatt vare på. Kaster [IOException] hvis noe blir liggende. */
+    fun deleteAll() {
+        replace(emptyList())
+        val left = file.absoluteFile.parentFile?.listFiles { f -> f.name.startsWith(file.name) }.orEmpty()
+        left.forEach { if (!it.delete()) throw IOException("${it.name} ble ikke slettet") }
+    }
+
     private fun replace(list: List<PainEntry>) {
         val sorted = list.newestFirst()
         // Skriv til en egen fil og bytt den inn, så et avbrudd aldri gir en halv fil

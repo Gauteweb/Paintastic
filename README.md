@@ -21,11 +21,16 @@ and for seeing whether there is a pattern. The app has an English and a Norwegia
   day, the day of the week, average duration and the longest break. A pattern is only mentioned when there are enough
   entries to back it up.
 
-- Create a PDF report of the period, for example for your doctor, with or without your notes.
+- Create a PDF report of the period, for example for your doctor, with or without your notes. Open it in your PDF
+  reader, save it or share it.
+
+- "Ask AI" writes a question about your entries, such as "find patterns", and hands it to an AI app you already have:
+  Claude, Mistral, ChatGPT, Gemini, Copilot, Perplexity or any other app that accepts text.
 
 **Backup**
 - Save everything to a file and restore it later, or on another phone. Restoring adds to what is on the phone and
   never deletes anything.
+- "Delete all data" in the settings resets the app completely.
 
 **Make it your own**
 - Up to five symptoms, with names and colours you choose. Clear a name to hide the symptom; its entries are kept.
@@ -48,7 +53,10 @@ Background images are chosen with Android's own photo picker, so the app only se
 
 **Uninstalling the app or losing the phone deletes your entries**, so save a backup now and then: Settings > Backup.
 The backup is an ordinary, unencrypted JSON file, and reports are ordinary PDF files. They leave the app only when you
-save or share them. Updating the app keeps your entries.
+save or share them.
+
+"Ask AI" sends nothing by itself. You see the exact text first, notes are left out unless you turn them on, and it goes
+only to the app you choose, which handles it under its own terms. Updating the app keeps your entries.
 
 Paintastic is a diary, not a medical device. The analysis shows what happens at the same time, not what the cause is.
 Talk to a doctor if you are worried about your symptoms.

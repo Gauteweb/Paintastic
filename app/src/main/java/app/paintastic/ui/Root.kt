@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.paintastic.R
 import app.paintastic.data.AvailableUpdate
 import app.paintastic.data.EntryStore
+import app.paintastic.data.analyse
 import app.paintastic.data.onlyShowing
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -88,12 +89,26 @@ fun PaintasticRoot(store: EntryStore, update: AvailableUpdate? = null, clock: ()
             var editId by rememberSaveable { mutableStateOf<String?>(null) }
             // Hele registreringen, også plager som er skjult nå
             val editing = editId?.let { id -> store.entries.collectAsStateWithLifecycle().value.firstOrNull { it.id == id } }
+            // Perioden det spørres om: antall dager, 0 = alt, null = siden er ikke åpen
+            var askDays by rememberSaveable { mutableStateOf<Int?>(null) }
+            val asking = askDays?.let { days ->
+                val entries = store.entries.collectAsStateWithLifecycle().value.onlyShowing(SymptomNames.visible)
+                val today = clock().toLocalDate()
+                analyse(entries, today, days.takeIf { it > 0 })?.let { a -> entries.filter { it.date in a.from..today } to a }
+            }
             if (showSettings) {
-                SettingsScreen(store, onClose = { showSettings = false })
+                SettingsScreen(
+                    store,
+                    onClose = { showSettings = false },
+                    // Heller ikke det som er fylt ut, men ikke lagret, skal bli liggende
+                    onErased = { saved.removeState("main"); showSettings = false },
+                )
+            } else if (asking != null) {
+                AskScreen(asking.first, asking.second, clock().toLocalDate(), onClose = { askDays = null })
             } else if (editing != null) {
                 EditScreen(editing, clock().toLocalDate(), onSave = { store.put(listOf(it)) }, onClose = { editId = null })
             } else {
-                saved.SaveableStateProvider("main") { MainScaffold(store, update, clock, onSettings = { showSettings = true }, onEdit = { editId = it }) }
+                saved.SaveableStateProvider("main") { MainScaffold(store, update, clock, onSettings = { showSettings = true }, onEdit = { editId = it }, onAsk = { askDays = it ?: 0 }) }
             }
         }
     }
@@ -114,7 +129,7 @@ fun PTopBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
 }
 
 @Composable
-private fun MainScaffold(store: EntryStore, update: AvailableUpdate?, clock: () -> LocalDateTime, onSettings: () -> Unit, onEdit: (String) -> Unit) {
+private fun MainScaffold(store: EntryStore, update: AvailableUpdate?, clock: () -> LocalDateTime, onSettings: () -> Unit, onEdit: (String) -> Unit, onAsk: (Int?) -> Unit) {
     val all by store.entries.collectAsStateWithLifecycle()
     // Skjulte plager vises ingen steder, men ligger fortsatt i lageret
     val visible = SymptomNames.visible
@@ -163,7 +178,7 @@ private fun MainScaffold(store: EntryStore, update: AvailableUpdate?, clock: () 
                 Tab.REGISTER -> RegisterScreen(entries, today, update, clock, onAdd = store::add, onDelete = store::delete, onEdit = onEdit)
                 Tab.WEEK -> ChartScreen(entries, today, ChartKind.WEEK, onEdit)
                 Tab.MONTH -> ChartScreen(entries, today, ChartKind.MONTH, onEdit)
-                Tab.ANALYSIS -> AnalysisScreen(entries, today)
+                Tab.ANALYSIS -> AnalysisScreen(entries, today, onAsk)
             }
         }
     }

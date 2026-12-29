@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,7 +60,7 @@ val PartOfDay.label: Int
     }
 
 @Composable
-fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate) {
+fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate, onAsk: (days: Int?) -> Unit) {
     var span by rememberSaveable { mutableStateOf(Span.MONTH) }
     val locale = appLocale()
     val res = LocalContext.current.resources
@@ -81,6 +83,7 @@ fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate) {
         if (a.total == 0) return@Column
 
         ReportButton(entries.filter { it.date in a.from..today }, a, today)
+        PButton(stringResource(R.string.ask_button), { onAsk(span.days) }, Modifier.fillMaxWidth(), icon = Icons.Filled.AutoAwesome)
 
         Card(stringResource(R.string.analysis_meal), stringResource(R.string.analysis_unit_entries)) {
             Bars(

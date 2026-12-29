@@ -108,7 +108,7 @@ fun saveNames(names: List<String>, defaults: List<String>) {
 
 /** Egen side i stedet for en dialog, så feltene og knappene får plass også når tastaturet er oppe. */
 @Composable
-fun SettingsScreen(store: EntryStore, onClose: () -> Unit) {
+fun SettingsScreen(store: EntryStore, onClose: () -> Unit, onErased: () -> Unit) {
     val defaults = Symptom.entries.map { it.defaultName() }
     val current = Symptom.entries.map { it.displayName() }
     var names by rememberSaveable { mutableStateOf(ArrayList(current)) }
@@ -178,7 +178,7 @@ fun SettingsScreen(store: EntryStore, onClose: () -> Unit) {
                     modifier = Modifier.weight(1f), enabled = anyName, filled = true,
                 )
             }
-            BackupPanel(store, onRestored = onClose)
+            BackupPanel(store, onRestored = onClose, onErased = onErased)
             About()
         }
     }

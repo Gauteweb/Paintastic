@@ -70,6 +70,7 @@ fun PDialog(
     confirm: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    dismiss: String = stringResource(R.string.cancel),
     content: @Composable () -> Unit,
 ) {
     AlertDialog(
@@ -79,6 +80,6 @@ fun PDialog(
         title = { Text(title, color = PT.TopBarText, fontWeight = FontWeight.Bold) },
         text = content,
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = PT.Link) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = PT.Link) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(dismiss, color = PT.Link) } },
     )
 }

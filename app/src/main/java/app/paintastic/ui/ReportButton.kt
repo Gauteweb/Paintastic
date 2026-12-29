@@ -2,7 +2,9 @@ package app.paintastic.ui
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,7 +49,10 @@ import java.time.LocalDate
 /** Byttes ut i testene, der Androids PDF-motor ikke finnes. */
 internal var writePdf: (Report, OutputStream) -> Unit = Report::writePdf
 
-/** Lager en PDF av perioden som vises, og lar brukeren dele den eller lagre den. */
+/** Rapporter som åpnes eller deles, ligger her til neste blir laget. */
+fun reportFolder(context: Context) = File(context.cacheDir, "reports")
+
+/** Lager en PDF av perioden som vises, og lar brukeren åpne, dele eller lagre den. */
 @Composable
 fun ReportButton(entries: List<PainEntry>, analysis: Analysis, today: LocalDate) {
     val context = LocalContext.current
@@ -55,6 +60,8 @@ fun ReportButton(entries: List<PainEntry>, analysis: Analysis, today: LocalDate)
     val locale = appLocale()
     var asking by rememberSaveable { mutableStateOf(false) }
     var notes by rememberSaveable { mutableStateOf(true) }
+    // Rapporten som nettopp er lagret, mens det spørres om den skal åpnes
+    var savedReport by rememberSaveable { mutableStateOf<Uri?>(null) }
     val name = "Paintastic-${analysis.from}-$today.pdf"
     val symptoms = SymptomNames.visible.associateWith { it.displayName() to SymptomColors[it].onLight.toArgb() }
     fun report() = Report(entries, analysis, today, symptoms, notes, context.resources, locale)
@@ -64,22 +71,42 @@ fun ReportButton(entries: List<PainEntry>, analysis: Analysis, today: LocalDate)
         if (uri != null) scope.launch {
             try {
                 withContext(Dispatchers.IO) { context.write(uri) { writePdf(report(), it) } }
-                say(R.string.report_saved)
+                savedReport = uri
             } catch (e: IOException) {
                 say(R.string.report_failed)
             }
         }
     }
+    /** Åpner i PDF-leseren som er valgt som standard. Finnes det flere og ingen er valgt, spør Android. */
+    fun view(uri: Uri) = try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
+    } catch (e: ActivityNotFoundException) {
+        say(R.string.report_no_reader)
+    }
+
+    /** Lager rapporten i appens egen mappe. Andre apper får bare lese den når de får adressen herfra. */
+    suspend fun create(): Uri = withContext(Dispatchers.IO) {
+        val folder = reportFolder(context)
+        folder.deleteRecursively() // bare den siste rapporten blir liggende
+        folder.mkdirs()
+        val file = File(folder, name)
+        file.outputStream().use { writePdf(report(), it) }
+        FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    }
+
+    fun open() = scope.launch {
+        try {
+            view(create())
+        } catch (e: IOException) {
+            say(R.string.report_failed)
+        }
+    }
+
     fun share() = scope.launch {
         try {
-            val uri = withContext(Dispatchers.IO) {
-                val folder = File(context.cacheDir, "reports")
-                folder.deleteRecursively() // bare den siste rapporten blir liggende
-                folder.mkdirs()
-                val file = File(folder, name)
-                file.outputStream().use { writePdf(report(), it) }
-                FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-            }
+            val uri = create()
             val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             send.clipData = ClipData.newRawUri(null, uri)
@@ -92,6 +119,15 @@ fun ReportButton(entries: List<PainEntry>, analysis: Analysis, today: LocalDate)
     }
 
     PButton(stringResource(R.string.report_button), { asking = true }, Modifier.fillMaxWidth(), icon = Icons.Filled.Description)
+    savedReport?.let { uri ->
+        PDialog(
+            title = stringResource(R.string.report_saved),
+            confirm = stringResource(R.string.report_open),
+            onConfirm = { savedReport = null; view(uri) },
+            onDismiss = { savedReport = null },
+            dismiss = stringResource(R.string.close),
+        ) { Text(stringResource(R.string.report_open_question), color = PT.Text) }
+    }
     if (asking) {
         PDialog(
             title = stringResource(R.string.report_title),
@@ -109,6 +145,7 @@ fun ReportButton(entries: List<PainEntry>, analysis: Analysis, today: LocalDate)
                     Text(stringResource(R.string.report_notes), color = PT.Text, modifier = Modifier.weight(1f))
                     Switch(checked = notes, onCheckedChange = null)
                 }
+                PButton(stringResource(R.string.report_open), { asking = false; open() }, Modifier.fillMaxWidth(), filled = true)
                 PButton(stringResource(R.string.report_save), { asking = false; save.launch(name) }, Modifier.fillMaxWidth())
             }
         }

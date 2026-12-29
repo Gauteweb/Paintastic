@@ -8,14 +8,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import app.paintastic.R
+import app.paintastic.Reminder
+import app.paintastic.data.Background
 import app.paintastic.data.Backup
 import app.paintastic.data.EntryStore
 import app.paintastic.data.PainEntry
@@ -39,7 +45,7 @@ import java.time.LocalDate
 
 /** Lagre alt til en fil brukeren selv plasserer, og hente det inn igjen. Telefonens filvelger gjør at det ikke trengs tillatelser. */
 @Composable
-fun BackupPanel(store: EntryStore, onRestored: () -> Unit) {
+fun BackupPanel(store: EntryStore, onRestored: () -> Unit, onErased: () -> Unit) {
     val context = LocalContext.current
     val scope = LocalLifecycleOwner.current.lifecycleScope
     var found by remember { mutableStateOf<Backup?>(null) }
@@ -104,6 +110,30 @@ fun BackupPanel(store: EntryStore, onRestored: () -> Unit) {
         }
     }
 
+    var erasing by rememberSaveable { mutableStateOf(false) }
+    if (erasing) {
+        PDialog(
+            title = stringResource(R.string.erase_title),
+            confirm = stringResource(R.string.erase_confirm),
+            onConfirm = {
+                erasing = false
+                try {
+                    eraseAll(context, store)
+                    Toast.makeText(context, R.string.erase_done, Toast.LENGTH_LONG).show()
+                    onErased()
+                } catch (e: IOException) {
+                    Toast.makeText(context, R.string.erase_failed, Toast.LENGTH_LONG).show()
+                }
+            },
+            onDismiss = { erasing = false },
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.erase_info), color = PT.Text)
+                Text(stringResource(R.string.erase_backup), color = PT.Text)
+            }
+        }
+    }
+
     Panel {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionTitle(stringResource(R.string.backup_title))
@@ -112,8 +142,23 @@ fun BackupPanel(store: EntryStore, onRestored: () -> Unit) {
                 PButton(stringResource(R.string.backup_save), { save.launch("Paintastic-${LocalDate.now()}.json") }, Modifier.weight(1f))
                 PButton(stringResource(R.string.backup_open), { open.launch(arrayOf("*/*")) }, Modifier.weight(1f))
             }
+            PButton(stringResource(R.string.erase_button), { erasing = true }, Modifier.fillMaxWidth(), icon = Icons.Filled.Delete)
         }
     }
+}
+
+/** Sletter alt appen har lagret, så den er som nyinstallert. */
+fun eraseAll(context: Context, store: EntryStore) {
+    store.deleteAll()
+    Settings.clear()
+    Background.delete()
+    reportFolder(context).deleteRecursively()
+    PT.background = null
+    PT.choice = AppTheme.DEFAULT
+    PT.fontSize = FontSize.fromId(null)
+    SymptomNames.load()
+    SymptomColors.load()
+    Reminder.schedule(context.applicationContext) // er slått av nå, så dette fjerner den
 }
 
 fun currentBackup(store: EntryStore): Backup = Backup.of(

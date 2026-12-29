@@ -37,9 +37,11 @@ import app.paintastic.data.Backup
 import app.paintastic.data.EntryStore
 import app.paintastic.data.Meal
 import app.paintastic.data.PainEntry
+import app.paintastic.data.Settings
 import app.paintastic.data.Symptom
 import app.paintastic.data.analyse
 import app.paintastic.data.newerThan
+import app.paintastic.ui.AiApp
 import app.paintastic.ui.AppTheme
 import app.paintastic.ui.PAGE_HEIGHT
 import app.paintastic.ui.PAGE_WIDTH
@@ -88,7 +90,11 @@ class FeatureTest {
     private val today = now.toLocalDate()
     private val store by lazy { EntryStore(File(tmp.root, "entries.json")) }
 
-    @Before fun setup() { PT.choice = AppTheme.PINK.id; PT.background = null; SymptomNames.load(); SymptomColors.load() }
+    @Before fun setup() {
+        PT.choice = AppTheme.PINK.id; PT.background = null; SymptomNames.load(); SymptomColors.load()
+        // FileProvider husker mappene i en statisk variabel, men hver test har sin egen
+        androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.get(null).let { (it as MutableMap<*, *>).clear() }
+    }
 
     private fun entry(back: Long = 0, vararg s: Symptom = arrayOf(Symptom.HEAD), id: String = "e$back", note: String = "", edited: Long = 0, meal: Meal? = null, hour: Int = 9) =
         PainEntry(today.minusDays(back), LocalTime.of(hour, 0), LocalTime.of(hour + 2, 30), s.toSet(), meal, note, edited, id)
@@ -264,6 +270,154 @@ class FeatureTest {
         assertEquals("content://app.paintastic.files/reports/Paintastic-2026-12-29-2026-12-29.pdf", send.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java).toString())
         assertEquals("%PDF", File(compose.activity.cacheDir, "reports/Paintastic-2026-12-29-2026-12-29.pdf").readText())
         assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    }
+
+    private fun openReportDialog() {
+        app.paintastic.ui.writePdf = { _, out -> out.write("%PDF".toByteArray()) }
+        store.add(entry(0))
+        compose.onNodeWithText("Analyse").performClick()
+        compose.onNodeWithText("Lag rapport (PDF)").performScrollTo().performClick()
+    }
+
+    private fun nextActivity(): Intent {
+        var intent: Intent? = null
+        compose.waitUntil(10_000) { compose.waitForIdle(); intent = shadowOf(compose.activity).nextStartedActivity; intent != null }
+        return intent!!
+    }
+
+    private fun assertViews(uri: String, intent: Intent) {
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("application/pdf", intent.type)
+        assertEquals(uri, intent.dataString)
+        assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    }
+
+    @Test fun `rapporten aapnes i pdf-leseren`() {
+        show(); openReportDialog()
+        shot("rapport-dialog")
+        compose.onNodeWithText("Åpne").performClick()
+        assertViews("content://app.paintastic.files/reports/Paintastic-2026-12-29-2026-12-29.pdf", nextActivity())
+    }
+
+    @Test fun `lagret rapport kan aapnes, og det sies fra uten pdf-leser`() {
+        val uri = Uri.parse("content://test/rapport.pdf")
+        val out = java.io.ByteArrayOutputStream()
+        shadowOf(compose.activity.contentResolver).registerOutputStream(uri, out)
+        show(uri); openReportDialog()
+        compose.onNodeWithText("Lagre som fil").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Rapporten er lagret")).fetchSemanticsNodes().isNotEmpty() }
+        shot("rapport-lagret")
+        assertEquals("%PDF", out.toString())
+        compose.onNodeWithText("Åpne").performClick()
+        assertViews(uri.toString(), nextActivity())
+
+        shadowOf(compose.activity.application).checkActivities(true) // som uten noen PDF-leser
+        compose.onNodeWithText("Lag rapport (PDF)").performScrollTo().performClick()
+        compose.onNodeWithText("Åpne").performClick()
+        waitForToast("Fant ingen app som kan åpne PDF-filer.")
+    }
+
+    private fun install(app: AiApp) {
+        val pm = shadowOf(compose.activity.packageManager)
+        val page = android.content.ComponentName(app.packageName, app.packageName + ".Share")
+        pm.addActivityIfNotPresent(page)
+        pm.addIntentFilterForActivity(page, android.content.IntentFilter(Intent.ACTION_SEND).apply { addCategory(Intent.CATEGORY_DEFAULT); addDataType("text/plain") })
+    }
+
+    @Test fun `spor ki viser og deler noyaktig samme tekst`() {
+        install(AiApp.CLAUDE); install(AiApp.MISTRAL)
+        store.put(listOf(entry(0, note = "Hemmelig\nnotat", meal = Meal.AFTER), entry(2, Symptom.STOMACH, Symptom.EXTRA1), entry(45, id = "gammel")))
+        show()
+        compose.onNodeWithText("Analyse").performClick()
+        compose.onNodeWithText("Spør KI").performScrollTo().performClick()
+        compose.onNodeWithText("Spør ChatGPT").assertDoesNotExist()
+        shot("spor-ki")
+        compose.onNodeWithText("Vis alt").performScrollTo().performClick()
+        shot("spor-ki-alt")
+        compose.onNodeWithText("Spør Mistral").performScrollTo()
+        shot("spor-ki-nederst")
+        compose.onNodeWithText("Spør Mistral").performClick()
+        val sent = nextActivity()
+        assertEquals("ai.mistral.chat", sent.component!!.packageName)
+        val text = sent.getStringExtra(Intent.EXTRA_TEXT)!!
+        compose.onNodeWithText(text).assertExists() // det som vises, er det som deles
+        assertTrue(text, text.contains("2026-12-29 tir. 09:00–11:30; Hodet; Etter måltid"))
+        assertTrue(text, text.contains("2026-12-27 søn. 09:00–11:30; Vondt i magen\n") || text.endsWith("Vondt i magen"))
+        assertTrue(text, text.contains("- Hodet: 1 dag (før eller etter måltid: 0 før, 1 etter)"))
+        for (missing in listOf("Hemmelig", "2026-11-14", "EXTRA", "null")) assertFalse(missing, text.contains(missing))
+
+        // Notatene bare når man ber om det, og eget spørsmål må fylles ut
+        compose.onNode(hasText("Ta med notatene") and isToggleable()).performScrollTo().performClick()
+        compose.onNodeWithText("Eget spørsmål").performScrollTo().performClick()
+        compose.onNodeWithText("Spør Mistral").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Når er det verst?")
+        compose.onNodeWithText("Andre apper").performScrollTo().performClick()
+        val other = nextActivity().getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!.getStringExtra(Intent.EXTRA_TEXT)!!
+        assertTrue(other, other.startsWith("Når er det verst?") && other.contains("Notat: Hemmelig notat"))
+
+        // Husker den som ble brukt sist
+        assertEquals("MISTRAL", Settings.aiApp)
+        compose.onNodeWithText("Lukk").performScrollTo().performClick()
+        compose.onNodeWithText("Du hadde vondt 2 av 30 dager.").assertExists()
+    }
+
+    @Test fun `spor ki uten kjente apper, og med svaert mange registreringer`() {
+        store.put((0L until 900L).map { entry(it, note = "Et notat som er omtrent så langt som dette") })
+        show()
+        compose.onNodeWithText("Analyse").performClick()
+        compose.onNodeWithText("Alt").performClick()
+        compose.onNodeWithText("Spør KI").performScrollTo().performClick()
+        compose.onNodeWithText("Fant ingen av KI-appene Paintastic kjenner på telefonen.").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Ta med notatene") and isToggleable()).performScrollTo().performClick()
+        compose.onNodeWithText("Andre apper").performScrollTo().performClick()
+        val text = nextActivity().getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!.getStringExtra(Intent.EXTRA_TEXT)!!
+        assertTrue("${text.length}", text.length in 25_000..33_000)
+        assertTrue(text.contains(Regex("Registreringer \\(de \\d+ nyeste av 900\\):\n2026-12-29")))
+    }
+
+    @Test fun `alle kjente ki-apper staar i manifestet`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        for (app in AiApp.entries) assertTrue(app.label, manifest.contains("<package android:name=\"${app.packageName}\" />"))
+    }
+
+    @Test fun `sletter alle data etter bekreftelse`() {
+        val file = File(tmp.root, "entries.json")
+        store.put(listOf(entry(0, note = "Hemmelig"), entry(3, Symptom.EXTRA1)))
+        File(tmp.root, "entries.json.uleselig-1").writeText("gammelt")
+        val report = File(compose.activity.cacheDir, "reports/x.pdf").apply { parentFile!!.mkdirs(); writeText("x") }
+        val image = File(compose.activity.filesDir, "background.jpg").apply { writeText("x") }
+        SymptomNames[Symptom.EXTRA1] = "Rygg"; SymptomColors.save(PainColor.entries.take(5).reversed())
+        Settings.theme = AppTheme.DARK.id; PT.choice = AppTheme.DARK.id; Settings.reminderOn = true
+        show()
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("Ikke lagret")
+        fun ask() {
+            compose.onNodeWithContentDescription("Innstillinger").performClick()
+            compose.onNodeWithText("Slett alle data").performScrollTo().performClick()
+        }
+        ask()
+        compose.onNodeWithText("Slette alle data?").assertIsDisplayed()
+        shot("slett-alt")
+        compose.onNode(hasText("Avbryt") and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(2, store.entries.value.size)
+        assertTrue(Settings.reminderOn)
+
+        compose.onNodeWithText("Avbryt").performScrollTo().performClick()
+        ask()
+        compose.onNodeWithText("Slett alt").performClick()
+        compose.waitForIdle()
+        assertEquals("Alle data er slettet", ShadowToast.getTextOfLatestToast())
+        assertTrue(store.entries.value.isEmpty())
+        assertTrue(EntryStore(file).entries.value.isEmpty())
+        assertEquals(emptyList<String>(), tmp.root.list()!!.toList())
+        assertFalse(report.exists()); assertFalse(image.exists())
+        assertEquals(listOf(Symptom.HEAD, Symptom.STOMACH, Symptom.NAUSEA), SymptomNames.visible)
+        assertEquals(PainColor.ORANGE, SymptomColors[Symptom.HEAD])
+        assertEquals(AppTheme.PINK, PT.theme)
+        assertNull(Settings.theme); assertFalse(Settings.reminderOn)
+        compose.onNodeWithText("Ikke lagret").assertDoesNotExist()
+        compose.onNodeWithText("Hva slags vondt?").assertExists()
+        store.add(entry(1)) // virker som vanlig etterpå
+        assertEquals(1, EntryStore(file).entries.value.size)
     }
 
     @Test fun `ingen paaminnelse naar dagen er registrert`() {
