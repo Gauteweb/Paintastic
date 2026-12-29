@@ -18,6 +18,12 @@ class EntryStore(private val file: File) {
     /** Kaster [IOException] hvis filen ikke kan skrives; listen er da uendret. */
     fun add(entry: PainEntry) = replace(state.value + entry)
 
+    /** Legger til [changed], og bytter ut dem som har samme id. */
+    fun put(changed: List<PainEntry>) {
+        val ids = changed.mapTo(mutableSetOf()) { it.id }
+        replace(state.value.filterNot { it.id in ids } + changed)
+    }
+
     fun delete(id: String) = replace(state.value.filterNot { it.id == id })
 
     private fun replace(list: List<PainEntry>) {

@@ -7,6 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -58,12 +61,13 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.paintastic.BuildConfig
 import app.paintastic.R
 import app.paintastic.Reminder
+import app.paintastic.data.EntryStore
 import app.paintastic.data.Settings
 import app.paintastic.data.Symptom
 import java.time.LocalTime
 import android.provider.Settings as AndroidSettings
 
-private const val MAX_NAME = 30
+const val MAX_NAME = 30
 
 /** Brukerens egne navn på plagene. Compose-tilstand, så alle skjermer oppdateres med en gang. */
 object SymptomNames {
@@ -104,7 +108,7 @@ fun saveNames(names: List<String>, defaults: List<String>) {
 
 /** Egen side i stedet for en dialog, så feltene og knappene får plass også når tastaturet er oppe. */
 @Composable
-fun SettingsScreen(onClose: () -> Unit) {
+fun SettingsScreen(store: EntryStore, onClose: () -> Unit) {
     val defaults = Symptom.entries.map { it.defaultName() }
     val current = Symptom.entries.map { it.displayName() }
     var names by rememberSaveable { mutableStateOf(ArrayList(current)) }
@@ -174,6 +178,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                     modifier = Modifier.weight(1f), enabled = anyName, filled = true,
                 )
             }
+            BackupPanel(store, onRestored = onClose)
             About()
         }
     }
@@ -208,6 +213,7 @@ private fun ReminderPanel(on: Boolean, time: LocalTime, onSwitch: (Boolean) -> U
                 Switch(checked = on, onCheckedChange = null)
             }
             if (on) {
+                Text(stringResource(R.string.reminder_info), color = PT.FgText)
                 PButton(
                     stringResource(R.string.reminder_time, time.clockText()), { pickTime = true }, Modifier.fillMaxWidth(),
                     icon = Icons.Filled.Schedule,
@@ -230,9 +236,12 @@ private fun ReminderPanel(on: Boolean, time: LocalTime, onSwitch: (Boolean) -> U
     }
 }
 
-/** Versjon og utvikler, under innstillingene. */
+private const val SOURCE_URL = "https://github.com/Gauteweb/Paintastic"
+
+/** Versjon og utvikler, under innstillingene. Utvikleren er en lenke til GitHub. */
 @Composable
 private fun About() {
+    val links = LocalUriHandler.current
     Column(
         Modifier.fillMaxWidth()
             .background(if (PT.background != null) PT.Fg.copy(alpha = PT.PanelAlpha) else Color.Transparent)
@@ -240,7 +249,12 @@ private fun About() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), color = PT.FgText)
-        Text(stringResource(R.string.developed_by), color = PT.FgText)
+        Text(
+            stringResource(R.string.developed_by), color = PT.FgText, textDecoration = TextDecoration.Underline,
+            modifier = Modifier
+                .clickable(role = Role.Button) { runCatching { links.openUri(SOURCE_URL) } } // kan mangle nettleser
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+        )
     }
 }
 

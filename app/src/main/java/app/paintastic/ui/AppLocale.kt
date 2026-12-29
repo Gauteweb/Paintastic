@@ -43,5 +43,8 @@ fun LocalDate.dayText(locale: Locale): String = text(locale, "EEEE d. MMMM", "EE
 /** «29. des.» / «29 Dec» */
 fun LocalDate.shortText(locale: Locale): String = text(locale, "d. MMM", "d MMM")
 
+/** «29. des. 2026» / «29 Dec 2026» */
+fun LocalDate.fullText(locale: Locale): String = text(locale, "d. MMM yyyy", "d MMM yyyy")
+
 /** «Desember 2026» / «December 2026» */
 fun LocalDate.monthText(locale: Locale): String = text(locale, "LLLL yyyy", "LLLL yyyy")

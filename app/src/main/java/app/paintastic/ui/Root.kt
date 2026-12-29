@@ -85,10 +85,15 @@ fun PaintasticRoot(store: EntryStore, update: AvailableUpdate? = null, clock: ()
             var showSettings by rememberSaveable { mutableStateOf(false) }
             // Tar vare på fanen og det som er fylt ut i skjemaet mens innstillingene vises
             val saved = rememberSaveableStateHolder()
+            var editId by rememberSaveable { mutableStateOf<String?>(null) }
+            // Hele registreringen, også plager som er skjult nå
+            val editing = editId?.let { id -> store.entries.collectAsStateWithLifecycle().value.firstOrNull { it.id == id } }
             if (showSettings) {
-                SettingsScreen(onClose = { showSettings = false })
+                SettingsScreen(store, onClose = { showSettings = false })
+            } else if (editing != null) {
+                EditScreen(editing, clock().toLocalDate(), onSave = { store.put(listOf(it)) }, onClose = { editId = null })
             } else {
-                saved.SaveableStateProvider("main") { MainScaffold(store, update, clock, onSettings = { showSettings = true }) }
+                saved.SaveableStateProvider("main") { MainScaffold(store, update, clock, onSettings = { showSettings = true }, onEdit = { editId = it }) }
             }
         }
     }
@@ -109,7 +114,7 @@ fun PTopBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
 }
 
 @Composable
-private fun MainScaffold(store: EntryStore, update: AvailableUpdate?, clock: () -> LocalDateTime, onSettings: () -> Unit) {
+private fun MainScaffold(store: EntryStore, update: AvailableUpdate?, clock: () -> LocalDateTime, onSettings: () -> Unit, onEdit: (String) -> Unit) {
     val all by store.entries.collectAsStateWithLifecycle()
     // Skjulte plager vises ingen steder, men ligger fortsatt i lageret
     val visible = SymptomNames.visible
@@ -155,9 +160,9 @@ private fun MainScaffold(store: EntryStore, update: AvailableUpdate?, clock: () 
         // Sveip til siden bytter fane, som i Feditastic
         HorizontalPager(pager, Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize()) { page ->
             when (Tab.entries[page]) {
-                Tab.REGISTER -> RegisterScreen(entries, today, update, clock, onAdd = store::add, onDelete = store::delete)
-                Tab.WEEK -> ChartScreen(entries, today, ChartKind.WEEK)
-                Tab.MONTH -> ChartScreen(entries, today, ChartKind.MONTH)
+                Tab.REGISTER -> RegisterScreen(entries, today, update, clock, onAdd = store::add, onDelete = store::delete, onEdit = onEdit)
+                Tab.WEEK -> ChartScreen(entries, today, ChartKind.WEEK, onEdit)
+                Tab.MONTH -> ChartScreen(entries, today, ChartKind.MONTH, onEdit)
                 Tab.ANALYSIS -> AnalysisScreen(entries, today)
             }
         }

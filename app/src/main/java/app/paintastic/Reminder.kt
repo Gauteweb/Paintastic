@@ -10,8 +10,10 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import app.paintastic.data.PainEntry
 import app.paintastic.data.Settings
 import app.paintastic.ui.withAppLocale
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZonedDateTime
 
@@ -43,6 +45,12 @@ object Reminder {
         return if (today > now) today else now.toLocalDate().plusDays(1).atTime(time).atZone(now.zone)
     }
 
+    /** Unødvendig når dagen alt har en registrering. Rett etter midnatt gjelder det dagen som nettopp er over. */
+    fun needed(entries: List<PainEntry>, now: LocalDateTime): Boolean {
+        val day = now.minusHours(4).toLocalDate()
+        return entries.none { it.date >= day }
+    }
+
     fun allowed(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     @SuppressLint("MissingPermission") // sjekkes av allowed()
@@ -68,7 +76,10 @@ object Reminder {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // Alarmen har ingen action; alle systemmeldingene har det
-        if (intent.action == null && Settings.reminderOn) Reminder.show(context)
+        if (intent.action == null && Settings.reminderOn) {
+            val entries = (context.applicationContext as PaintasticApp).store.entries.value
+            if (Reminder.needed(entries, LocalDateTime.now())) Reminder.show(context)
+        }
         Reminder.schedule(context)
     }
 }

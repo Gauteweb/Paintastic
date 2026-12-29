@@ -20,6 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
@@ -56,6 +57,9 @@ class LanguageTest {
         compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Developed by Gaute Holmin").performScrollTo().assertIsDisplayed()
         shot("en-settings")
+        compose.onNodeWithText("Developed by Gaute Holmin").performClick()
+        compose.waitForIdle()
+        assertEquals("https://github.com/Gauteweb/Paintastic", shadowOf(compose.activity).nextStartedActivity.dataString)
     }
 
     @Test @Config(qualifiers = "en-rUS-w411dp-h891dp-xxhdpi") fun `engelsk telefon gir engelsk`() = english()

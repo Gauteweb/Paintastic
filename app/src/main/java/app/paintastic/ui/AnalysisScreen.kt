@@ -1,5 +1,6 @@
 package app.paintastic.ui
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +41,7 @@ import app.paintastic.data.analyse
 import java.time.Duration
 import java.time.LocalDate
 import java.time.format.TextStyle
+import java.util.Locale
 
 private enum class Span(@StringRes val label: Int, val days: Int?) {
     MONTH(R.string.span_30, 30),
@@ -46,7 +49,7 @@ private enum class Span(@StringRes val label: Int, val days: Int?) {
     ALL(R.string.span_all, null),
 }
 
-private val PartOfDay.label: Int
+val PartOfDay.label: Int
     get() = when (this) {
         PartOfDay.NIGHT -> R.string.preset_night
         PartOfDay.MORNING -> R.string.preset_morning
@@ -58,6 +61,7 @@ private val PartOfDay.label: Int
 fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate) {
     var span by rememberSaveable { mutableStateOf(Span.MONTH) }
     val locale = appLocale()
+    val res = LocalContext.current.resources
     val a = remember(entries, today, span) { analyse(entries, today, span.days) }
 
     Column(
@@ -73,8 +77,10 @@ fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate) {
             Card(stringResource(R.string.analysis_summary)) { Line(stringResource(R.string.analysis_empty)) }
             return@Column
         }
-        Card(stringResource(R.string.analysis_summary)) { Findings(a) }
+        Card(stringResource(R.string.analysis_summary)) { findings(a, res, locale).forEach { Line(it) } }
         if (a.total == 0) return@Column
+
+        ReportButton(entries.filter { it.date in a.from..today }, a, today)
 
         Card(stringResource(R.string.analysis_meal), stringResource(R.string.analysis_unit_entries)) {
             Bars(
@@ -97,7 +103,7 @@ fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate) {
             Bars(a.painDaysByWeekday.map { (d, n) -> d.getDisplayName(TextStyle.FULL, locale).capitalized(locale) to n })
         }
         Card(stringResource(R.string.analysis_more)) {
-            a.averageDuration?.let { Fact(stringResource(R.string.fact_duration), it.text()) }
+            a.averageDuration?.let { Fact(stringResource(R.string.fact_duration), it.text(res)) }
             Fact(stringResource(R.string.fact_combined), stringResource(R.string.x_of_y, a.combined, a.total))
             Fact(stringResource(R.string.fact_break), pluralStringResource(R.plurals.days, a.longestBreak, a.longestBreak))
             a.daysSinceLast?.let {
@@ -108,30 +114,29 @@ fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate) {
     }
 }
 
-/** Det viktigste i hele setninger. Mønstre nevnes bare når det er nok å bygge på. */
-@Composable
-private fun Findings(a: Analysis) {
-    Line(stringResource(R.string.find_days, a.painDays, a.observedDays))
+/** Det viktigste i hele setninger. Mønstre nevnes bare når det er nok å bygge på. [advice]: ta med råd om hva som bør oppgis. */
+fun findings(a: Analysis, res: Resources, locale: Locale, advice: Boolean = true): List<String> = buildList {
+    add(res.getString(R.string.find_days, a.painDays, a.observedDays))
     if (a.observedDays >= 14 && a.painDays > 0) {
-        Line(stringResource(R.string.find_per_week, String.format(appLocale(), "%.1f", a.painDays * 7.0 / a.observedDays)))
+        add(res.getString(R.string.find_per_week, String.format(locale, "%.1f", a.painDays * 7.0 / a.observedDays)))
     }
     a.previousPainDays?.let { before ->
-        Line(
+        add(
             when {
-                a.painDays > before -> stringResource(R.string.find_more, before)
-                a.painDays < before -> stringResource(R.string.find_fewer, before)
-                else -> stringResource(R.string.find_same)
+                a.painDays > before -> res.getString(R.string.find_more, before)
+                a.painDays < before -> res.getString(R.string.find_fewer, before)
+                else -> res.getString(R.string.find_same)
             },
         )
     }
-    if (a.total == 0) return
+    if (a.total == 0) return@buildList
     val clear = a.clearMeal
-    Line(
+    if (advice || a.mealGiven >= MIN_FOR_PATTERN) add(
         when {
-            a.mealGiven < MIN_FOR_PATTERN -> stringResource(R.string.find_meal_few, MIN_FOR_PATTERN, a.mealGiven)
-            clear == Meal.BEFORE -> stringResource(R.string.find_meal_before, a.byMeal[clear] ?: 0, a.mealGiven)
-            clear == Meal.AFTER -> stringResource(R.string.find_meal_after, a.byMeal[clear] ?: 0, a.mealGiven)
-            else -> stringResource(R.string.find_meal_even, a.byMeal[Meal.BEFORE] ?: 0, a.byMeal[Meal.AFTER] ?: 0)
+            a.mealGiven < MIN_FOR_PATTERN -> res.getString(R.string.find_meal_few, MIN_FOR_PATTERN, a.mealGiven)
+            clear == Meal.BEFORE -> res.getString(R.string.find_meal_before, a.byMeal[clear] ?: 0, a.mealGiven)
+            clear == Meal.AFTER -> res.getString(R.string.find_meal_after, a.byMeal[clear] ?: 0, a.mealGiven)
+            else -> res.getString(R.string.find_meal_even, a.byMeal[Meal.BEFORE] ?: 0, a.byMeal[Meal.AFTER] ?: 0)
         },
     )
     a.clearPart?.let { part ->
@@ -141,7 +146,7 @@ private fun Findings(a: Analysis) {
             PartOfDay.AFTERNOON -> R.string.find_afternoon
             PartOfDay.EVENING -> R.string.find_evening
         }
-        Line(stringResource(text, a.byPart[part] ?: 0, a.total))
+        add(res.getString(text, a.byPart[part] ?: 0, a.total))
     }
 }
 
@@ -182,13 +187,12 @@ private fun Bars(rows: List<Pair<String, Int>>) {
     }
 }
 
-@Composable
-private fun Duration.text(): String {
+fun Duration.text(res: Resources): String {
     val h = toHours().toInt()
     val m = (toMinutes() % 60).toInt()
     return when {
-        h == 0 -> stringResource(R.string.duration_m, m)
-        m == 0 -> stringResource(R.string.duration_h, h)
-        else -> stringResource(R.string.duration_hm, h, m)
+        h == 0 -> res.getString(R.string.duration_m, m)
+        m == 0 -> res.getString(R.string.duration_h, h)
+        else -> res.getString(R.string.duration_hm, h, m)
     }
 }

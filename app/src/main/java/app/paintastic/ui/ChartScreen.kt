@@ -55,7 +55,7 @@ enum class ChartKind { WEEK, MONTH }
 
 /** Uke- eller månedsgraf, med oppsummering. Registreringene vises bare for en valgt dag. */
 @Composable
-fun ChartScreen(entries: List<PainEntry>, today: LocalDate, kind: ChartKind) {
+fun ChartScreen(entries: List<PainEntry>, today: LocalDate, kind: ChartKind, onEdit: (String) -> Unit) {
     // 0 = nå, -1 = forrige uke/måned osv.
     var offset by rememberSaveable { mutableIntStateOf(0) }
     val period = when (kind) {
@@ -97,7 +97,7 @@ fun ChartScreen(entries: List<PainEntry>, today: LocalDate, kind: ChartKind) {
             val text = if (days.all { it.total == 0 }) R.string.period_empty else R.string.day_hint
             item { Panel { Text(stringResource(text), color = PT.Text, modifier = Modifier.padding(12.dp)) } }
         }
-        items(shown, key = { it.id }) { EntryRow(it) }
+        items(shown, key = { it.id }) { e -> EntryRow(e) { EditButton { onEdit(e.id) } } }
     }
 }
 

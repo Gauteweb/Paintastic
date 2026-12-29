@@ -13,17 +13,23 @@ and for seeing whether there is a pattern. The app has an English and a Norwegia
 - Choose what hurts (one or more), which day and from when to when. There are shortcuts for today and yesterday,
   and for night, morning, afternoon and evening.
 - Optionally note whether it came before or after a meal, and add a note of your own.
-- "Show history" lists everything you have logged, and lets you delete entries.
+- "Show history" lists everything you have logged, and lets you edit or delete entries.
 
 **Charts and analysis**
-- Week and month charts show the number of symptoms per day. Tap a day to see its entries.
+- Week and month charts show the number of symptoms per day. Tap a day to see and edit its entries.
 - The Analysis tab shows how often you have been in pain, whether it tends to come before or after meals, the time of
   day, the day of the week, average duration and the longest break. A pattern is only mentioned when there are enough
   entries to back it up.
 
+- Create a PDF report of the period, for example for your doctor, with or without your notes.
+
+**Backup**
+- Save everything to a file and restore it later, or on another phone. Restoring adds to what is on the phone and
+  never deletes anything.
+
 **Make it your own**
 - Up to five symptoms, with names and colours you choose. Clear a name to hide the symptom; its entries are kept.
-- A daily reminder at a time you choose.
+- A daily reminder at a time you choose, skipped on days when you have already logged something.
 - "Update available" is shown at the top of the first tab when there is a newer release here on GitHub.
 - Themes: Pink (default), Dark pink, Dark, Light, or Automatic, which follows the phone's dark mode.
 - Your own background image, and three text sizes.
@@ -40,7 +46,9 @@ request.
 
 Background images are chosen with Android's own photo picker, so the app only sees the one image you pick.
 
-There is no backup: **uninstalling the app or losing the phone deletes your entries.** Updating the app keeps them.
+**Uninstalling the app or losing the phone deletes your entries**, so save a backup now and then: Settings > Backup.
+The backup is an ordinary, unencrypted JSON file, and reports are ordinary PDF files. They leave the app only when you
+save or share them. Updating the app keeps your entries.
 
 Paintastic is a diary, not a medical device. The analysis shows what happens at the same time, not what the cause is.
 Talk to a doctor if you are worried about your symptoms.

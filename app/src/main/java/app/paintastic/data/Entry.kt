@@ -47,6 +47,8 @@ data class PainEntry(
     val meal: Meal? = null,
     /** Fritekst, tom når ikke noe er skrevet. */
     val note: String = "",
+    /** Når den sist ble endret (millisekunder), 0 = aldri. Avgjør hvilken som er nyest når en sikkerhetskopi hentes inn. */
+    val edited: Long = 0,
     val id: String = UUID.randomUUID().toString(),
 )
 

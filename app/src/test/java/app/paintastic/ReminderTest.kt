@@ -14,7 +14,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import app.paintastic.data.PainEntry
 import app.paintastic.data.Settings
+import app.paintastic.data.Symptom
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
@@ -74,6 +76,14 @@ class ReminderTest {
         val n = notifications.single()
         assertEquals("Har du hatt vondt i dag?", n.extras.getString("android.title"))
         assertEquals(LocalTime.of(20, 0), alarmTime()) // neste dag er satt opp
+
+        // En dag som alt er registrert, gir ikke noe nytt varsel, men neste dag er fortsatt satt opp
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        val entry = PainEntry(java.time.LocalDate.now(), LocalTime.of(1, 0), LocalTime.of(2, 0), setOf(Symptom.HEAD))
+        compose.runOnIdle { (app as PaintasticApp).store.add(entry) }
+        receive(null)
+        assertTrue(notifications.isEmpty())
+        assertEquals(LocalTime.of(20, 0), alarmTime())
 
         // Slå av igjen
         compose.onNodeWithContentDescription("Innstillinger").performClick()

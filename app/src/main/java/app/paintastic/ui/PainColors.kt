@@ -12,7 +12,7 @@ import app.paintastic.data.Symptom
  * De fem første er standard, i samme rekkefølge som [Symptom.entries], og er kontrollert mot hverandre
  * for fargeblindhet. De andre kan være vanskeligere å skille fra hverandre.
  */
-enum class PainColor(@StringRes val label: Int, private val onLight: Color, private val onDark: Color) {
+enum class PainColor(@StringRes val label: Int, val onLight: Color, private val onDark: Color) {
     ORANGE(R.string.color_orange, Color(0xFFF47230), Color(0xFFE76624)),
     BLUE(R.string.color_blue, Color(0xFF257DE0), Color(0xFF338CED)),
     TURQUOISE(R.string.color_turquoise, Color(0xFF00B894), Color(0xFF00A888)),

@@ -19,6 +19,8 @@ const val MIN_FOR_PATTERN = 5
 
 /** Hva registreringene i en periode forteller. Alle tellinger er registreringer, om ikke annet står. */
 data class Analysis(
+    /** Første dag analysen dekker. */
+    val from: LocalDate,
     /** Dagene perioden dekker, tidligst fra første registrering, så tiden før appen ble tatt i bruk ikke teller som frisk. */
     val observedDays: Int,
     val painDays: Int,
@@ -70,6 +72,7 @@ fun analyse(all: List<PainEntry>, today: LocalDate, days: Int?): Analysis? {
 
     fun meals(list: List<PainEntry>) = (Meal.entries + null).associateWith { m -> list.count { it.meal == m } }
     return Analysis(
+        from = from,
         observedDays = observed.size,
         painDays = painDates.size,
         total = shown.size,
