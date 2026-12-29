@@ -39,12 +39,15 @@ class LanguageTest {
         captureScreenRoboImage("build/screenshots/$name.png")
     }
 
+    /** Skjemaet foreslår den siste timen, så rett etter midnatt er det dagen før. */
+    private fun suggestedDay() = java.time.LocalDateTime.now().minusHours(1).toLocalDate()
+
     private fun english() {
         val store = (compose.activity.application as PaintasticApp).store
         compose.runOnIdle { store.add(PainEntry(LocalDate.now(), LocalTime.of(8, 0), LocalTime.of(9, 30), setOf(Symptom.HEAD, Symptom.STOMACH))) }
         compose.onNodeWithText("What hurts?").assertIsDisplayed()
         shot("en-log")
-        compose.onNodeWithText(LocalDate.now().dayText(java.util.Locale.UK)).performClick()
+        compose.onNodeWithText(suggestedDay().dayText(java.util.Locale.UK)).performClick()
         shot("en-date")
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Week").performClick()
@@ -68,7 +71,7 @@ class LanguageTest {
 
     @Test @Config(qualifiers = "nn-rNO-w411dp-h891dp-xxhdpi") fun `nynorsk telefon gir norsk`() {
         compose.onNodeWithText("Hva slags vondt?").assertIsDisplayed()
-        compose.onNodeWithText(LocalDate.now().dayText(java.util.Locale.forLanguageTag("nb-NO"))).assertIsDisplayed()
+        compose.onNodeWithText(suggestedDay().dayText(java.util.Locale.forLanguageTag("nb-NO"))).assertIsDisplayed()
     }
 
     @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi") fun `forstespraaket bestemmer`() {

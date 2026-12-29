@@ -12,13 +12,15 @@ and for seeing whether there is a pattern. The app has an English and a Norwegia
 **Logging**
 - Choose what hurts (one or more), which day and from when to when. There are shortcuts for today and yesterday,
   and for night, morning, afternoon and evening.
-- Optionally note whether it came before or after a meal, and add a note of your own.
-- "Show history" lists everything you have logged, and lets you edit or delete entries.
+- Optionally note how strong it was, whether it came before or after a meal, what medicine you took and whether it
+  helped, and add a note of your own.
+- "Show history" lists your latest entries, ten at first, and lets you edit or delete them. You can
+  also do that from a day in the charts.
 
 **Charts and analysis**
-- Week and month charts show the number of symptoms per day. Tap a day to see and edit its entries.
+- Week and month charts show the number of symptoms per day, or how strong the pain was. Tap a day to see and edit its entries.
 - The Analysis tab shows how often you have been in pain, whether it tends to come before or after meals, the time of
-  day, the day of the week, average duration and the longest break. A pattern is only mentioned when there are enough
+  day, the day of the week, strength, medicine, average duration and the longest break. A pattern is only mentioned when there are enough
   entries to back it up.
 
 - Create a PDF report of the period, for example for your doctor, with or without your notes. Open it in your PDF
@@ -36,7 +38,8 @@ and for seeing whether there is a pattern. The app has an English and a Norwegia
 - Up to five symptoms, with names and colours you choose. Clear a name to hide the symptom; its entries are kept.
 - A daily reminder at a time you choose, skipped on days when you have already logged something.
 - "Update available" is shown at the top of the first tab when there is a newer release here on GitHub.
-- Themes: Pink (default), Dark pink, Dark, Light, or Automatic, which follows the phone's dark mode.
+- The ? button gives a short introduction to the app.
+- Themes: Light pink (default), Dark pink, Dark, Blue, or Automatic, which follows the phone's dark mode.
 - Your own background image, and three text sizes.
 
 The app is in Norwegian when Norwegian is the phone's first language, and in English otherwise.

@@ -110,21 +110,21 @@ enum class AppTheme(val id: String, @StringRes val label: Int, val colors: PtCol
             navActive = Color(0xFFFFF6E3),
         ),
     ),
-    LIGHT(
-        "light", R.string.theme_light,
+    BLUE(
+        "blue", R.string.theme_blue,
         PtColors(
-            bg = Color(0xFFE8EEEC), text = Color(0xFF1F2E2C), link = Color(0xFF7D6232),
-            fg = Color(0xFFF8FAF9), fgText = Color(0xFF2A3B38),
-            topBar = Color(0xFFF8FAF9), topBarText = Color(0xFF1F7A5A), border = Color(0xFFA08A62),
-            red = Color(0xFFB0444C), blue = Color(0xFF3F6E96), green = Color(0xFF23787C), orange = Color(0xFFB86E25),
-            pressedBg = Color(0xFFE6DCC6), pressedBorder = Color(0xFF7D6232), overlay = Color(0xAAE8EEEC),
-            light = true,
+            bg = Color(0xFF1E2B3D), text = Color(0xFFC9D6E8), link = Color(0xFF8FB8DE),
+            fg = Color(0xFF121C2B), fgText = Color(0xFFBCCDE3),
+            topBar = Color(0xFF121C2B), topBarText = Color(0xFF7FC4F0), border = Color(0xFF8FB8DE),
+            red = Color(0xFFB05C66), blue = Color(0xFF81A6C4), green = Color(0xFF4FA3A8), orange = Color(0xFFD6924C),
+            pressedBg = Color(0xFF2A3A52), pressedBorder = Color(0xFF5C7A9E), overlay = Color(0x55101A2C),
+            navActive = Color(0xFFD6EEFF),
         ),
     ),
     ;
 
     companion object {
-        /** Lagret id for «Automatisk»: Mørk rosa når telefonen er i mørk modus, ellers Rosa. */
+        /** Lagret id for «Automatisk»: Mørk rosa når telefonen er i mørk modus, ellers Rosa Lys. */
         const val AUTO = "auto"
 
         /** Temaet som brukes til brukeren velger noe annet. */

@@ -29,7 +29,7 @@ import java.time.LocalDate
 
 /** Endre en registrering, på en egen side så det som er fylt ut i «Registrer», ikke blandes inn. */
 @Composable
-fun EditScreen(entry: PainEntry, today: LocalDate, onSave: (PainEntry) -> Unit, onClose: () -> Unit) {
+fun EditScreen(entry: PainEntry, today: LocalDate, medicines: List<String>, onSave: (PainEntry) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val form = rememberEntryForm(entry.id, entry)
     BackHandler(onBack = onClose)
@@ -41,7 +41,7 @@ fun EditScreen(entry: PainEntry, today: LocalDate, onSave: (PainEntry) -> Unit, 
             Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize()
                 .verticalScroll(rememberScrollState()).padding(12.dp),
         ) {
-            EntryForm(form, today) {
+            EntryForm(form, today, medicines) {
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PButton(stringResource(R.string.cancel), onClose, Modifier.weight(1f))
                     PButton(
@@ -49,10 +49,7 @@ fun EditScreen(entry: PainEntry, today: LocalDate, onSave: (PainEntry) -> Unit, 
                         onClick = {
                             // Skjulte plager vises ikke i skjemaet, men skal ikke forsvinne av den grunn
                             val hidden = entry.symptoms - SymptomNames.visible.toSet()
-                            val changed = entry.copy(
-                                date = form.date, start = form.start, end = form.end, symptoms = form.chosen + hidden,
-                                meal = form.meal, note = form.note.trim(), edited = System.currentTimeMillis(),
-                            )
+                            val changed = form.applyTo(entry).copy(symptoms = form.chosen + hidden, edited = System.currentTimeMillis())
                             try {
                                 onSave(changed)
                                 Toast.makeText(context, R.string.saved, Toast.LENGTH_SHORT).show()

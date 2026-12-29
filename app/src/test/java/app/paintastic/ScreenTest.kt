@@ -102,10 +102,10 @@ class ScreenTest {
         compose.onNodeWithText("I går").performClick()
         compose.onNodeWithText("Morgen").performClick()
         // Valgfritt: et nytt trykk fjerner valget
-        compose.onNodeWithText("Før måltid").performClick()
-        compose.onNodeWithText("Før måltid").performClick()
-        compose.onNodeWithText("Etter måltid").performClick()
-        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Spiste pizza sent kvelden før ")
+        compose.onNodeWithText("Før måltid").performScrollTo().performClick()
+        compose.onNodeWithText("Før måltid").performScrollTo().performClick()
+        compose.onNodeWithText("Etter måltid").performScrollTo().performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performScrollTo().performTextInput("Spiste pizza sent kvelden før ")
         compose.onNodeWithText("Lagre").performScrollTo()
         shot("registrer")
         compose.onNodeWithText("Lagre").assertIsEnabled().performClick()
@@ -313,7 +313,7 @@ class ScreenTest {
     }
 
     @Test fun `automatisk og fjernede temaer folger telefonen`() {
-        for (id in listOf(AppTheme.AUTO, "purple", "blue", "standard")) {
+        for (id in listOf(AppTheme.AUTO, "purple", "light", "standard")) {
             assertEquals(AppTheme.PINK_DARK, AppTheme.resolve(id, systemDark = true))
             assertEquals(AppTheme.PINK, AppTheme.resolve(id, systemDark = false))
         }
@@ -322,7 +322,7 @@ class ScreenTest {
         compose.onNodeWithText("Uke").performClick()
         shot("morkrosa-uke")
         compose.onNodeWithContentDescription("Velg tema").performClick()
-        for (removed in listOf("Grønn", "Blå", "Lilla")) compose.onNodeWithText(removed).assertDoesNotExist()
+        for (removed in listOf("Grønn", "Lys", "Lilla")) compose.onNodeWithText(removed).assertDoesNotExist()
         shot("morkrosa-tema")
     }
 
@@ -372,7 +372,7 @@ class ScreenTest {
                 PainEntry(
                     now.toLocalDate().minusDays(back.toLong()), LocalTime.of(if (evening) 18 else 9, 0), LocalTime.of(if (evening) 20 else 11, 30),
                     when (i % 4) { 0 -> setOf(Symptom.HEAD); 1 -> setOf(Symptom.STOMACH, Symptom.NAUSEA); 2 -> setOf(Symptom.HEAD, Symptom.NAUSEA); else -> setOf(Symptom.STOMACH) },
-                    if (i % 5 == 4) Meal.BEFORE else Meal.AFTER,
+                    if (i % 5 == 4) Meal.BEFORE else Meal.AFTER, strength = app.paintastic.data.Strength.entries[i % 3],
                 ),
             )
         }
@@ -414,15 +414,17 @@ class ScreenTest {
         shot("uke-forrige")
     }
 
-    @Test fun `maanedsgraf i morkt og lyst tema`() {
+    @Test fun `maanedsgraf i rosa og blaatt tema`() {
         sample(); show()
         compose.onNodeWithText("Måned").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Desember 2026").assertIsDisplayed()
         shot("maaned")
-        PT.choice = AppTheme.LIGHT.id
-        shot("maaned-lys")
+        PT.choice = AppTheme.BLUE.id
+        shot("maaned-blaa")
         compose.onNodeWithContentDescription("Velg tema").performClick()
+        compose.onNodeWithText("Blå").assertIsDisplayed()
+        compose.onNodeWithText("Rosa Lys").assertIsDisplayed()
         shot("tema")
     }
 }

@@ -9,15 +9,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,6 +31,10 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
+
+/** Så mange av de siste registreringene viser historikken først, og så mange til for hvert trykk på «Vis flere». */
+private const val HISTORY_FIRST = 10
+private const val HISTORY_MORE = 20
 
 @Composable
 fun RegisterScreen(
@@ -50,8 +53,9 @@ fun RegisterScreen(
         today, PainEntry(suggested.toLocalDate(), suggested.toLocalTime(), suggested.toLocalTime().plusHours(1), emptySet(), id = ""),
     )
     val focus = LocalFocusManager.current
+    val medicines = remember(entries) { recentMedicines(entries) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
-    var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var historyCount by rememberSaveable { mutableIntStateOf(HISTORY_FIRST) }
 
     /** Kjører en endring i lageret og sier fra om det gikk bra. */
     fun change(success: Int?, action: () -> Unit): Boolean {
@@ -65,15 +69,6 @@ fun RegisterScreen(
         return message == success
     }
 
-    entries.firstOrNull { it.id == deleteId }?.let { entry ->
-        PDialog(
-            title = stringResource(R.string.delete_title),
-            confirm = stringResource(R.string.delete),
-            onConfirm = { change(null) { onDelete(entry.id) }; deleteId = null },
-            onDismiss = { deleteId = null },
-        ) { EntryRow(entry) }
-    }
-
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
@@ -81,15 +76,13 @@ fun RegisterScreen(
     ) {
         if (update != null) item { UpdateBanner(update) }
         item {
-            EntryForm(form, today) {
+            EntryForm(form, today, medicines) {
                 PButton(
                     stringResource(R.string.save),
                     onClick = {
-                        val entry = PainEntry(form.date, form.start, form.end, form.chosen, form.meal, form.note.trim())
+                        val entry = form.applyTo(PainEntry(form.date, form.start, form.end, form.chosen))
                         if (change(R.string.saved) { onAdd(entry) }) {
-                            form.symptoms = arrayListOf()
-                            form.meal = null
-                            form.note = ""
+                            form.clear()
                             focus.clearFocus()
                         }
                     },
@@ -102,7 +95,7 @@ fun RegisterScreen(
         item {
             PButton(
                 stringResource(if (showHistory) R.string.history_hide else R.string.history_show),
-                onClick = { showHistory = !showHistory },
+                onClick = { showHistory = !showHistory; historyCount = HISTORY_FIRST },
                 modifier = Modifier.fillMaxWidth(),
                 icon = if (showHistory) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
             )
@@ -110,13 +103,11 @@ fun RegisterScreen(
         if (showHistory && entries.isEmpty()) {
             item { Panel { Text(stringResource(R.string.recent_empty), color = PT.Text, modifier = Modifier.padding(12.dp)) } }
         }
-        if (showHistory) items(entries, key = { it.id }) { entry ->
-            EntryRow(entry) {
-                EditButton { onEdit(entry.id) }
-                IconButton(onClick = { deleteId = entry.id }) {
-                    Icon(Icons.Filled.Delete, stringResource(R.string.delete), tint = PT.Link)
-                }
-            }
+        if (showHistory) items(entries.take(historyCount), key = { it.id }) { entry ->
+            EntryRow(entry) { EntryActions(entry, onEdit, onDelete) }
+        }
+        if (showHistory && entries.size > historyCount) item {
+            PButton(stringResource(R.string.history_more), { historyCount += HISTORY_MORE }, Modifier.fillMaxWidth(), icon = Icons.Filled.ExpandMore)
         }
     }
 }

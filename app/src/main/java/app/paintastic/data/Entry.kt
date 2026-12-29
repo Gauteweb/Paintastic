@@ -30,6 +30,20 @@ enum class Meal(@StringRes val label: Int) {
     AFTER(R.string.meal_after),
 }
 
+/** Navnene lagres i filen, så de må ikke endres. Rekkefølgen er fra svakest til sterkest. */
+enum class Strength(@StringRes val label: Int) {
+    MILD(R.string.strength_mild),
+    MODERATE(R.string.strength_moderate),
+    STRONG(R.string.strength_strong),
+}
+
+/** Om medisinen hjalp. Navnene lagres i filen, så de må ikke endres. */
+enum class Helped(@StringRes val label: Int, @StringRes val text: Int) {
+    YES(R.string.helped_yes, R.string.helped_yes_text),
+    SOME(R.string.helped_some, R.string.helped_some_text),
+    NO(R.string.helped_no, R.string.helped_no_text),
+}
+
 /** Registreringene med bare plagene i [visible]. De som da ikke har noen igjen, utelates. */
 fun List<PainEntry>.onlyShowing(visible: List<Symptom>): List<PainEntry> = mapNotNull { e ->
     val left = e.symptoms.filterTo(mutableSetOf()) { it in visible }
@@ -47,6 +61,11 @@ data class PainEntry(
     val meal: Meal? = null,
     /** Fritekst, tom når ikke noe er skrevet. */
     val note: String = "",
+    /** null = ikke oppgitt. */
+    val strength: Strength? = null,
+    /** Hva som ble tatt, tom når ikke noe er oppgitt. */
+    val medicine: String = "",
+    val helped: Helped? = null,
     /** Når den sist ble endret (millisekunder), 0 = aldri. Avgjør hvilken som er nyest når en sikkerhetskopi hentes inn. */
     val edited: Long = 0,
     val id: String = UUID.randomUUID().toString(),

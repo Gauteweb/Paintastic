@@ -13,6 +13,7 @@ import app.paintastic.data.Meal
 import app.paintastic.data.PainEntry
 import app.paintastic.data.PartOfDay
 import app.paintastic.data.Period
+import app.paintastic.data.Strength
 import app.paintastic.data.Symptom
 import app.paintastic.data.countPerDay
 import java.io.OutputStream
@@ -86,6 +87,7 @@ class Report(
         symptomTable()
         chart()
         patterns()
+        strengthAndMedicine()
         list()
     }
 
@@ -234,6 +236,23 @@ class Report(
         y = maxOf(y, weekdaysEnd)
     }
 
+    private fun strengthAndMedicine() {
+        val unknown = res.getString(R.string.meal_unknown)
+        if (analysis.strengthGiven > 0) {
+            title(res.getString(R.string.strength_title), 70f)
+            bars(MARGIN, (MARGIN + RIGHT) / 2 - 12f, res.getString(R.string.analysis_unit_entries), Strength.entries.map { res.getString(it.label) to (analysis.byStrength[it] ?: 0) } + (unknown to (analysis.byStrength[null] ?: 0)))
+        }
+        if (analysis.medicines.isNotEmpty()) {
+            title(res.getString(R.string.medicine_title), 30f)
+            analysis.medicines.forEach { m ->
+                ensure(14f)
+                y += 14f
+                canvas.drawText(m.name, MARGIN, y, body)
+                right(m.text(res), RIGHT, y, body)
+            }
+        }
+    }
+
     private fun bars(left: Float, right: Float, unit: String?, rows: List<Pair<String, Int>>) {
         if (unit != null) {
             y += 9f
@@ -252,11 +271,12 @@ class Report(
 
     private val timeX = MARGIN + 92f
     private val symptomX = timeX + 82f
-    private val mealX = RIGHT - 88f
+    private val mealX = RIGHT - 70f
+    private val strengthX = mealX - 56f
 
     private fun listHeader() {
         y += 12f
-        for ((s, x) in listOf(R.string.report_date to MARGIN, R.string.report_time to timeX, R.string.report_symptoms to symptomX, R.string.report_meal to mealX)) {
+        for ((s, x) in listOf(R.string.report_date to MARGIN, R.string.report_time to timeX, R.string.report_symptoms to symptomX, R.string.strength_title to strengthX, R.string.report_meal to mealX)) {
             canvas.drawText(res.getString(s), x, y, small)
         }
         y += 4f
@@ -266,17 +286,25 @@ class Report(
         title(res.getString(R.string.report_entries), 60f)
         listHeader()
         entries.sortedWith(compareBy({ it.date }, { it.start })).forEach { e ->
-            val names = wrap(e.symptoms.sorted().mapNotNull { symptoms[it]?.first }.joinToString(), mealX - symptomX - 8f, body)
+            val names = wrap(e.symptoms.sorted().mapNotNull { symptoms[it]?.first }.joinToString(), strengthX - symptomX - 8f, body)
             if (ensure(names.size * 13f + 8f)) listHeader()
             fill.color = LINE
             canvas.drawRect(MARGIN, y, RIGHT, y + 0.5f, fill)
             y += 13f
             canvas.drawText(e.date.fullText(locale), MARGIN, y, body)
             canvas.drawText("${e.start.clockText()}–${e.end.clockText()}", timeX, y, body)
+            e.strength?.let { canvas.drawText(res.getString(it.label), strengthX, y, body) }
             e.meal?.let { canvas.drawText(res.getString(it.label), mealX, y, body) }
             names.forEachIndexed { i, line ->
                 if (i > 0) y += 13f
                 canvas.drawText(line, symptomX, y, body)
+            }
+            e.medicineText(res)?.let { text ->
+                wrap(text, RIGHT - timeX, small).forEach { line ->
+                    if (ensure(13f)) listHeader()
+                    y += 13f
+                    canvas.drawText(line, timeX, y, small)
+                }
             }
             if (notes && e.note.isNotEmpty()) {
                 // Linje for linje, så også et langt notat kan fortsette på neste side

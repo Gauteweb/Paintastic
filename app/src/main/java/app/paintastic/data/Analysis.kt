@@ -17,6 +17,23 @@ enum class PartOfDay {
 /** Færre registreringer enn dette er for lite til å si noe om et mønster. */
 const val MIN_FOR_PATTERN = 5
 
+/** Bruken av én medisin. [helped] er de gangene den hjalp eller hjalp litt, av [answered] der det er oppgitt. */
+data class MedicineUse(val name: String, val days: Int, val helped: Int, val answered: Int)
+
+/** Medisinene fra [this], den sist brukte først. Stor og liten bokstav regnes som samme medisin. */
+fun List<PainEntry>.medicines(): List<MedicineUse> = filter { it.medicine.isNotEmpty() }
+    .sortedWith(compareByDescending<PainEntry> { it.date }.thenByDescending { it.start })
+    .groupBy { it.medicine.lowercase() }.values
+    .map { uses ->
+        MedicineUse(
+            name = uses.first().medicine, days = uses.distinctBy { it.date }.size,
+            helped = uses.count { it.helped == Helped.YES || it.helped == Helped.SOME }, answered = uses.count { it.helped != null },
+        )
+    }
+
+/** Fra så mange dager med medisin i måneden vises rådet om hyppig bruk. */
+const val OFTEN_MEDICINE_DAYS = 10
+
 /** Hva registreringene i en periode forteller. Alle tellinger er registreringer, om ikke annet står. */
 data class Analysis(
     /** Første dag analysen dekker. */
@@ -39,7 +56,21 @@ data class Analysis(
     val combined: Int,
     /** Dager med vondt i den like lange perioden rett før, eller null når den ikke er dekket helt. */
     val previousPainDays: Int?,
+    /** null-nøkkelen er «ikke oppgitt». */
+    val byStrength: Map<Strength?, Int>,
+    val strongDays: Int,
+    /** Som [previousPainDays], og bare når styrken er oppgitt ofte nok i begge periodene til å sammenligne. */
+    val previousStrongDays: Int?,
+    val medicineDays: Int,
+    /** Alltid de siste 30 dagene, uansett periode. */
+    val medicineDaysLastMonth: Int,
+    /** Om medisinen hjalp, bare registreringer med medisin. */
+    val byHelped: Map<Helped?, Int>,
+    /** Mest brukt først. */
+    val medicines: List<MedicineUse>,
 ) {
+    val strengthGiven: Int get() = byStrength.filterKeys { it != null }.values.sum()
+
     val mealGiven: Int get() = (byMeal[Meal.BEFORE] ?: 0) + (byMeal[Meal.AFTER] ?: 0)
 
     /** Måltidsvalget som skiller seg tydelig ut (minst to av tre), eller null. */
@@ -66,9 +97,10 @@ fun analyse(all: List<PainEntry>, today: LocalDate, days: Int?): Analysis? {
 
     val previous = periodStart?.let { start ->
         val previousStart = start.minusDays(days.toLong())
-        if (first > previousStart) null
-        else entries.filter { it.date >= previousStart && it.date < start }.distinctBy { it.date }.size
+        if (first > previousStart) null else entries.filter { it.date >= previousStart && it.date < start }
     }
+    fun List<PainEntry>.days(which: (PainEntry) -> Boolean = { true }) = filter(which).distinctBy { it.date }.size
+    fun List<PainEntry>.strengthKnown() = count { it.strength != null } >= MIN_FOR_PATTERN
 
     fun meals(list: List<PainEntry>) = (Meal.entries + null).associateWith { m -> list.count { it.meal == m } }
     return Analysis(
@@ -84,7 +116,14 @@ fun analyse(all: List<PainEntry>, today: LocalDate, days: Int?): Analysis? {
         longestBreak = longest,
         daysSinceLast = entries.maxOf { it.date }.let { DAYS.between(it, today).toInt() },
         combined = shown.count { it.symptoms.size > 1 },
-        previousPainDays = previous,
+        previousPainDays = previous?.days(),
+        byStrength = (Strength.entries + null).associateWith { s -> shown.count { it.strength == s } },
+        strongDays = shown.days { it.strength == Strength.STRONG },
+        previousStrongDays = previous?.takeIf { it.strengthKnown() && shown.strengthKnown() }?.days { it.strength == Strength.STRONG },
+        medicineDays = shown.days { it.medicine.isNotEmpty() },
+        medicineDaysLastMonth = entries.days { it.medicine.isNotEmpty() && it.date > today.minusDays(30) },
+        byHelped = (Helped.entries + null).associateWith { h -> shown.count { it.medicine.isNotEmpty() && it.helped == h } },
+        medicines = shown.medicines().sortedByDescending { it.days },
     )
 }
 

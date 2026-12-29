@@ -6,6 +6,7 @@ import app.paintastic.data.Analysis
 import app.paintastic.data.Meal
 import app.paintastic.data.PainEntry
 import app.paintastic.data.PartOfDay
+import app.paintastic.data.Strength
 import app.paintastic.data.Symptom
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -37,6 +38,11 @@ fun askText(
         val meals = a.mealBySymptom.getValue(s)
         appendLine("- $name: ${res.getQuantityString(R.plurals.days, days, days)} (${res.getString(R.string.analysis_meal).lowercase(locale)}: ${res.getString(R.string.meal_split, meals[Meal.BEFORE] ?: 0, meals[Meal.AFTER] ?: 0)})")
     }
+    if (a.strengthGiven > 0) {
+        val given = Strength.entries.joinToString { "${res.getString(it.label)} ${a.byStrength[it] ?: 0}" }
+        appendLine("- ${res.getString(R.string.strength_title)}: $given, ${res.getString(R.string.meal_unknown)} ${a.byStrength[null] ?: 0}")
+    }
+    a.medicines.forEach { appendLine("- ${res.getString(R.string.medicine_line, it.name)}: ${it.text(res)}") }
     appendLine("- ${res.getString(R.string.analysis_part)}: " + PartOfDay.entries.joinToString { "${res.getString(it.label)} ${a.byPart[it] ?: 0}" })
     appendLine("- ${res.getString(R.string.analysis_weekday)}: " + a.painDaysByWeekday.entries.joinToString { (d, n) -> "${d.getDisplayName(TextStyle.FULL, locale)} $n" })
     appendLine()
@@ -45,7 +51,9 @@ fun askText(
         listOfNotNull(
             "${e.date} ${e.date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)} ${e.start.clockText()}–${e.end.clockText()}",
             e.symptoms.sorted().mapNotNull { names[it] }.joinToString(),
+            e.strength?.let { res.getString(R.string.strength_line, res.getString(it.label)) },
             e.meal?.let { res.getString(it.label) },
+            e.medicineText(res),
             e.note.takeIf { notes && it.isNotEmpty() }?.let { "${res.getString(R.string.ask_note)}: ${it.replace(Regex("\\s+"), " ")}" },
         ).joinToString("; ")
     }

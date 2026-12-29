@@ -38,6 +38,8 @@ import app.paintastic.data.EntryStore
 import app.paintastic.data.Meal
 import app.paintastic.data.PainEntry
 import app.paintastic.data.Settings
+import app.paintastic.data.Helped
+import app.paintastic.data.Strength
 import app.paintastic.data.Symptom
 import app.paintastic.data.analyse
 import app.paintastic.data.newerThan
@@ -97,7 +99,7 @@ class FeatureTest {
     }
 
     private fun entry(back: Long = 0, vararg s: Symptom = arrayOf(Symptom.HEAD), id: String = "e$back", note: String = "", edited: Long = 0, meal: Meal? = null, hour: Int = 9) =
-        PainEntry(today.minusDays(back), LocalTime.of(hour, 0), LocalTime.of(hour + 2, 30), s.toSet(), meal, note, edited, id)
+        PainEntry(today.minusDays(back), LocalTime.of(hour, 0), LocalTime.of(hour + 2, 30), s.toSet(), meal, note, edited = edited, id = id)
 
     private fun shot(name: String) { compose.waitForIdle(); captureScreenRoboImage("build/screenshots/$name.png") }
 
@@ -134,7 +136,7 @@ class FeatureTest {
         compose.onNode(hasText("Vondt i magen") and isToggleable()).performClick()
         compose.onNodeWithText("Morgen").performScrollTo().performClick()
         compose.onNodeWithText("Før måltid").performScrollTo().performClick()
-        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement(" Te ")
+        compose.onAllNodes(hasSetTextAction())[0].performScrollTo().performTextReplacement(" Te ")
         shot("endre")
         compose.onNodeWithText("Lagre").performScrollTo().performClick()
         compose.waitForIdle()
@@ -232,7 +234,7 @@ class FeatureTest {
                 i * every, *when (i % 3) { 0 -> arrayOf(Symptom.HEAD); 1 -> arrayOf(Symptom.STOMACH, Symptom.NAUSEA); else -> Symptom.entries.toTypedArray() },
                 hour = if (i % 4 == 0) 9 else 19, meal = if (i % 5 == 0) null else if (i % 5 == 1) Meal.BEFORE else Meal.AFTER,
                 note = if (long && i == 3) "Et veldig langt notat. ".repeat(500) else if (i % 4 == 0) "Oppdiktet notat om hva jeg spiste og hvor lite jeg sov natten før, som går over mer enn én linje i rapporten." else "",
-            )
+            ).copy(strength = Strength.entries.getOrNull(i % 4), medicine = listOf("", "Paracet 1 g", "Ibux 400 mg").getOrElse(i % 3) { "" }, helped = Helped.entries.getOrNull(i % 4))
         }
         val a = analyse(all, today, days)!!
         val names = listOf("Hodet", "Vondt i magen", "Kvalme", "Rygg", "En plage med et langt navn her")
@@ -253,7 +255,7 @@ class FeatureTest {
         save("rapport-alt", pages(sampleReport(null, 120, 5)))
         val without = pages(sampleReport(30, 14, 2, long = true, notes = false)).size
         assertTrue(pages(sampleReport(30, 14, 2, long = true)).size > without + 1) // et langt notat går over flere sider
-        assertEquals(1, pages(sampleReport(30, 1, 1)).size)
+        save("rapport-en", pages(sampleReport(30, 1, 1)).also { assertTrue(it.size <= 2) })
     }
 
     @Test fun `rapporten deles som pdf`() {
@@ -350,7 +352,7 @@ class FeatureTest {
         compose.onNode(hasText("Ta med notatene") and isToggleable()).performScrollTo().performClick()
         compose.onNodeWithText("Eget spørsmål").performScrollTo().performClick()
         compose.onNodeWithText("Spør Mistral").assertIsNotEnabled()
-        compose.onNode(hasSetTextAction()).performTextReplacement("Når er det verst?")
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Når er det verst?")
         compose.onNodeWithText("Andre apper").performScrollTo().performClick()
         val other = nextActivity().getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!.getStringExtra(Intent.EXTRA_TEXT)!!
         assertTrue(other, other.startsWith("Når er det verst?") && other.contains("Notat: Hemmelig notat"))
@@ -389,7 +391,7 @@ class FeatureTest {
         SymptomNames[Symptom.EXTRA1] = "Rygg"; SymptomColors.save(PainColor.entries.take(5).reversed())
         Settings.theme = AppTheme.DARK.id; PT.choice = AppTheme.DARK.id; Settings.reminderOn = true
         show()
-        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("Ikke lagret")
+        compose.onAllNodes(hasSetTextAction())[0].performScrollTo().performTextReplacement("Ikke lagret")
         fun ask() {
             compose.onNodeWithContentDescription("Innstillinger").performClick()
             compose.onNodeWithText("Slett alle data").performScrollTo().performClick()
@@ -418,6 +420,109 @@ class FeatureTest {
         compose.onNodeWithText("Hva slags vondt?").assertExists()
         store.add(entry(1)) // virker som vanlig etterpå
         assertEquals(1, EntryStore(file).entries.value.size)
+    }
+
+    @Test fun `styrke og medisin registreres, vises og kan endres`() {
+        store.add(entry(3).copy(medicine = "Ibux", helped = Helped.NO))
+        show()
+        compose.onNode(hasText("Hodet") and isToggleable()).performClick()
+        compose.onNodeWithText("Sterk").performClick()
+        compose.onNodeWithText("Hjalp det?").assertDoesNotExist()
+        compose.onNodeWithText("Lagre").performScrollTo()
+        compose.onNodeWithText("Ibux").performClick() // forslag fra sist
+        compose.onNodeWithText("Litt").performScrollTo().performClick()
+        shot("styrke-medisin")
+        compose.onNodeWithText("Lagre").performScrollTo().performClick()
+        compose.waitForIdle()
+        val saved = store.entries.value.first()
+        assertEquals(Triple(Strength.STRONG, "Ibux", Helped.SOME), Triple(saved.strength, saved.medicine, saved.helped))
+        assertEquals(store.entries.value, EntryStore(File(tmp.root, "entries.json")).entries.value)
+        assertEquals(store.entries.value, Backup.decode(currentBackup(store).encode()).entries)
+        compose.onNodeWithText("Hjalp det?").assertDoesNotExist() // skjemaet er tømt
+
+        compose.onNodeWithText("Uke").performClick()
+        compose.onNodeWithText("Sterke smerter").assertExists()
+        compose.onNodeWithText("Styrke").performClick()
+        compose.onNodeWithContentDescription("Tirsdag 29. desember: Sterk").performTouchInput { click(percentOffset(0.35f, 0.5f)) }
+        compose.onNodeWithText("Medisin: Ibux (hjalp litt)").assertExists()
+        shot("styrke-uke")
+        compose.onNodeWithContentDescription("Endre").performClick()
+        compose.onAllNodes(hasSetTextAction()).onLast().performScrollTo().performTextReplacement(" ")
+        compose.onNodeWithText("Sterk").performScrollTo().performClick() // fjerner valget
+        compose.onNodeWithText("Lagre").performScrollTo().performClick()
+        compose.waitForIdle()
+        val changed = store.entries.value.first()
+        assertEquals(Triple(null, "", null), Triple(changed.strength, changed.medicine, changed.helped))
+    }
+
+    @Test fun `historikken viser ti og saa flere`() {
+        store.put((0L until 35L).map { entry(it, note = "nr $it.") })
+        show()
+        val list = compose.onAllNodes(hasScrollToNodeAction()).onLast()
+        fun has(i: Int) = runCatching { list.performScrollToNode(hasText("nr $i.")) }.isSuccess
+        fun tap(text: String) { list.performScrollToNode(hasText(text)); compose.onNodeWithText(text).performClick() }
+        tap("Vis historikk")
+        assertTrue(has(9)); assertFalse(has(10))
+        list.performScrollToNode(hasText("Vis flere")); shot("historikk-flere")
+        tap("Vis flere")
+        assertTrue(has(29)); assertFalse(has(30))
+        tap("Vis flere")
+        assertTrue(has(34)); assertFalse(runCatching { list.performScrollToNode(hasText("Vis flere")) }.isSuccess)
+        tap("Skjul historikk"); tap("Vis historikk")
+        assertTrue(has(9)); assertFalse(has(10))
+    }
+
+    @Test fun `kan slette fra ukegrafen`() {
+        store.add(entry(0)); show()
+        compose.onNodeWithText("Uke").performClick()
+        compose.onNodeWithContentDescription("Tirsdag 29. desember", substring = true).performTouchInput { click(percentOffset(0.27f, 0.5f)) }
+        compose.onNodeWithContentDescription("Slett").performScrollTo().performClick()
+        compose.onNodeWithText("Avbryt").performClick()
+        assertEquals(1, store.entries.value.size)
+        compose.onNodeWithContentDescription("Slett").performClick()
+        compose.onNodeWithText("Slett").performClick()
+        compose.waitForIdle()
+        assertTrue(store.entries.value.isEmpty())
+        compose.onNodeWithText("Ingenting registrert denne dagen.").assertExists()
+    }
+
+    @Test fun `infoknappen forklarer appen`() {
+        show()
+        compose.onNodeWithContentDescription("Om appen").performClick()
+        compose.onNodeWithText("Hva kan du bruke Paintastic til?").assertIsDisplayed()
+        shot("info")
+        compose.onNodeWithText("Dine data").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Lukk").performClick()
+        compose.onNodeWithText("Dine data").assertDoesNotExist()
+    }
+
+    @Test fun `analyse av styrke og medisin`() {
+        val list = (0L until 60L step 2).map { back ->
+            entry(back).copy(
+                strength = if (back < 30) (if (back % 10 == 0L) Strength.STRONG else Strength.MILD) else if (back % 4 == 0L) Strength.STRONG else null,
+                medicine = if (back % 4 == 0L) "Paracet" else if (back == 2L) "paracet" else "", helped = if (back == 0L) Helped.NO else if (back % 8 == 0L) Helped.YES else null,
+            )
+        } + entry(60)
+        store.put(list)
+        val a = analyse(store.entries.value, today, 30)!!
+        assertEquals(3, a.strongDays)
+        assertEquals(7, a.previousStrongDays)
+        assertEquals(9, a.medicineDays)
+        assertEquals(listOf(app.paintastic.data.MedicineUse("Paracet", 9, 3, 4)), a.medicines)
+        assertNull(analyse(listOf(entry(0), entry(60)), today, 30)!!.previousStrongDays)
+        store.add(entry(1, id = "ny").copy(medicine = "Ibux"))
+        show()
+        compose.onNodeWithText("Analyse").performClick()
+        compose.onNodeWithText("Dager med sterke smerter: 3, mot 7 i perioden før.").assertExists()
+        compose.onNodeWithText("Du tok medisin 10 av 30 dager.").assertExists()
+        compose.onNodeWithText("Du har notert medisin 10 av de siste 30 dagene.", substring = true).performScrollTo().assertIsDisplayed()
+        shot("analyse-medisin")
+        compose.onNodeWithText("Måned").performClick()
+        compose.onNodeWithText("Styrke").performClick()
+        shot("styrke-maaned")
+        compose.onNodeWithText("Analyse").performClick()
+        compose.onNodeWithText("Spør KI").performScrollTo().performClick()
+        compose.onNodeWithText("Styrke: Sterk; Medisin: Paracet (hjalp ikke)", substring = true).assertExists()
     }
 
     @Test fun `ingen paaminnelse naar dagen er registrert`() {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -44,9 +45,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.paintastic.R
+import app.paintastic.data.Helped
 import app.paintastic.data.Meal
 import app.paintastic.data.PainEntry
+import app.paintastic.data.Strength
 import app.paintastic.data.Symptom
+import app.paintastic.data.medicines
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -61,10 +65,16 @@ private enum class Preset(@StringRes val label: Int, val start: LocalTime, val e
 
 private enum class Picker { DATE, START, END }
 
+private const val MAX_MEDICINE = 60
+
+/** Navnene på de siste medisinene som er brukt. */
+fun recentMedicines(entries: List<PainEntry>): List<String> = entries.medicines().take(4).map { it.name }
+
 /** Det som er fylt ut i skjemaet. */
 class EntryFormState(
     date: MutableState<LocalDate>, start: MutableState<LocalTime>, end: MutableState<LocalTime>,
     symptoms: MutableState<ArrayList<Symptom>>, meal: MutableState<Meal?>, note: MutableState<String>,
+    strength: MutableState<Strength?>, medicine: MutableState<String>, helped: MutableState<Helped?>,
 ) {
     var date by date
     var start by start
@@ -72,6 +82,25 @@ class EntryFormState(
     var symptoms by symptoms
     var meal by meal
     var note by note
+    var strength by strength
+    var medicine by medicine
+    var helped by helped
+
+    /** [entry] med det som er fylt ut her. */
+    fun applyTo(entry: PainEntry) = entry.copy(
+        date = date, start = start, end = end, symptoms = chosen, meal = meal, note = note.trim(), strength = strength,
+        medicine = medicine.trim(), helped = helped.takeIf { medicine.isNotBlank() },
+    )
+
+    /** Tømmer skjemaet etter lagring. Dag og tidsrom blir stående. */
+    fun clear() {
+        symptoms = arrayListOf()
+        meal = null
+        note = ""
+        strength = null
+        medicine = ""
+        helped = null
+    }
 
     /** En plage kan bli skjult i innstillingene mens den er krysset av. */
     val chosen: Set<Symptom> get() = symptoms.filter { it in SymptomNames.visible }.toSet()
@@ -87,11 +116,14 @@ fun rememberEntryForm(key: Any, initial: PainEntry) = EntryFormState(
     rememberSaveable(key) { mutableStateOf(ArrayList(initial.symptoms)) },
     rememberSaveable(key) { mutableStateOf(initial.meal) },
     rememberSaveable(key) { mutableStateOf(initial.note) },
+    rememberSaveable(key) { mutableStateOf(initial.strength) },
+    rememberSaveable(key) { mutableStateOf(initial.medicine) },
+    rememberSaveable(key) { mutableStateOf(initial.helped) },
 )
 
-/** Feltene i en registrering, både for en ny og når en gammel endres. [buttons] kommer nederst. */
+/** Feltene i en registrering, både for en ny og når en gammel endres. [medicines] er forslag, [buttons] kommer nederst. */
 @Composable
-fun EntryForm(form: EntryFormState, today: LocalDate, buttons: @Composable () -> Unit) {
+fun EntryForm(form: EntryFormState, today: LocalDate, medicines: List<String>, buttons: @Composable () -> Unit) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     when (picker) {
         Picker.DATE -> DateDialog(form.date, today, onPick = { form.date = it; picker = null }, onDismiss = { picker = null })
@@ -107,6 +139,9 @@ fun EntryForm(form: EntryFormState, today: LocalDate, buttons: @Composable () ->
                     form.symptoms = ArrayList(if (on) form.symptoms + s else form.symptoms - s)
                 }
             }
+
+            SectionTitle(stringResource(R.string.which_strength), Modifier.padding(top = 8.dp))
+            Options(Strength.entries, form.strength, { it.label }) { form.strength = it }
 
             SectionTitle(stringResource(R.string.which_day), Modifier.padding(top = 8.dp))
             PButton(form.date.dayText(appLocale()), { picker = Picker.DATE }, Modifier.fillMaxWidth(), icon = Icons.Filled.CalendarMonth)
@@ -138,15 +173,7 @@ fun EntryForm(form: EntryFormState, today: LocalDate, buttons: @Composable () ->
             }
 
             SectionTitle(stringResource(R.string.which_meal), Modifier.padding(top = 8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Meal.entries.forEach { m ->
-                    // Nytt trykk på det valgte fjerner valget
-                    PButton(
-                        stringResource(m.label), { form.meal = if (form.meal == m) null else m }, Modifier.weight(1f),
-                        filled = form.meal == m,
-                    )
-                }
-            }
+            Options(Meal.entries, form.meal, { it.label }) { form.meal = it }
 
             SectionTitle(stringResource(R.string.note_title), Modifier.padding(top = 8.dp))
             OutlinedTextField(
@@ -160,8 +187,39 @@ fun EntryForm(form: EntryFormState, today: LocalDate, buttons: @Composable () ->
                 colors = ptFieldColors(),
             )
 
+            SectionTitle(stringResource(R.string.which_medicine), Modifier.padding(top = 8.dp))
+            OutlinedTextField(
+                value = form.medicine,
+                onValueChange = { form.medicine = it.take(MAX_MEDICINE) },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.medicine_hint)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                singleLine = true,
+                shape = RectangleShape,
+                colors = ptFieldColors(),
+            )
+            // De siste som er brukt, så man slipper å skrive det samme hver gang
+            val suggestions = medicines.filter { it != form.medicine }
+            if (suggestions.isNotEmpty() && form.medicine.isBlank()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    suggestions.forEach { m -> PButton(m, { form.medicine = m }, compact = true) }
+                }
+            }
+            if (form.medicine.isNotBlank()) {
+                Text(stringResource(R.string.did_help), color = PT.Text)
+                Options(Helped.entries, form.helped, { it.label }) { form.helped = it }
+            }
+
             buttons()
         }
+    }
+}
+
+/** Valgfrie knapper på rad. Nytt trykk på det valgte fjerner valget. */
+@Composable
+private fun <T> Options(all: List<T>, chosen: T?, label: (T) -> Int, onChoose: (T?) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        all.forEach { o -> PButton(stringResource(label(o)), { onChoose(if (chosen == o) null else o) }, Modifier.weight(1f), filled = chosen == o) }
     }
 }
 

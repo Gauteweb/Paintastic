@@ -20,6 +20,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Edit
@@ -106,7 +107,7 @@ fun PaintasticRoot(store: EntryStore, update: AvailableUpdate? = null, clock: ()
             } else if (asking != null) {
                 AskScreen(asking.first, asking.second, clock().toLocalDate(), onClose = { askDays = null })
             } else if (editing != null) {
-                EditScreen(editing, clock().toLocalDate(), onSave = { store.put(listOf(it)) }, onClose = { editId = null })
+                EditScreen(editing, clock().toLocalDate(), recentMedicines(store.entries.value), onSave = { store.put(listOf(it)) }, onClose = { editId = null })
             } else {
                 saved.SaveableStateProvider("main") { MainScaffold(store, update, clock, onSettings = { showSettings = true }, onEdit = { editId = it }, onAsk = { askDays = it ?: 0 }) }
             }
@@ -137,6 +138,7 @@ private fun MainScaffold(store: EntryStore, update: AvailableUpdate?, clock: () 
     val pager = rememberPagerState { Tab.entries.size }
     val scope = rememberCoroutineScope()
     var showThemes by rememberSaveable { mutableStateOf(false) }
+    var showInfo by rememberSaveable { mutableStateOf(false) }
     // Oppdateres når appen hentes fram igjen, så «i dag» stemmer også neste dag
     var today by remember { mutableStateOf(clock().toLocalDate()) }
     LifecycleResumeEffect(Unit) {
@@ -144,12 +146,16 @@ private fun MainScaffold(store: EntryStore, update: AvailableUpdate?, clock: () 
         onPauseOrDispose { }
     }
 
+    if (showInfo) InfoDialog(onDismiss = { showInfo = false })
     if (showThemes) ThemePickerDialog(onDismiss = { showThemes = false })
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             PTopBar(stringResource(R.string.app_name)) {
+                IconButton(onClick = { showInfo = true }) {
+                    Icon(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.info_button), tint = PT.TopBarText)
+                }
                 IconButton(onClick = { showThemes = true }) {
                     Icon(Icons.Filled.Palette, stringResource(R.string.theme_button), tint = PT.TopBarText)
                 }
@@ -176,8 +182,8 @@ private fun MainScaffold(store: EntryStore, update: AvailableUpdate?, clock: () 
         HorizontalPager(pager, Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize()) { page ->
             when (Tab.entries[page]) {
                 Tab.REGISTER -> RegisterScreen(entries, today, update, clock, onAdd = store::add, onDelete = store::delete, onEdit = onEdit)
-                Tab.WEEK -> ChartScreen(entries, today, ChartKind.WEEK, onEdit)
-                Tab.MONTH -> ChartScreen(entries, today, ChartKind.MONTH, onEdit)
+                Tab.WEEK -> ChartScreen(entries, today, ChartKind.WEEK, onEdit, store::delete)
+                Tab.MONTH -> ChartScreen(entries, today, ChartKind.MONTH, onEdit, store::delete)
                 Tab.ANALYSIS -> AnalysisScreen(entries, today, onAsk)
             }
         }

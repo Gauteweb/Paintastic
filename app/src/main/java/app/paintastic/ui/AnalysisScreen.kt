@@ -35,7 +35,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.paintastic.R
 import app.paintastic.data.Analysis
+import app.paintastic.data.Helped
 import app.paintastic.data.MIN_FOR_PATTERN
+import app.paintastic.data.MedicineUse
+import app.paintastic.data.OFTEN_MEDICINE_DAYS
+import app.paintastic.data.Strength
 import app.paintastic.data.Meal
 import app.paintastic.data.PainEntry
 import app.paintastic.data.PartOfDay
@@ -99,6 +103,18 @@ fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate, onAsk: (days: Int
                 }
             }
         }
+        if (a.strengthGiven > 0) {
+            Card(stringResource(R.string.strength_title), stringResource(R.string.analysis_unit_entries)) {
+                Bars(Strength.entries.map { stringResource(it.label) to (a.byStrength[it] ?: 0) } + (stringResource(R.string.meal_unknown) to (a.byStrength[null] ?: 0)))
+            }
+        }
+        if (a.medicines.isNotEmpty()) {
+            Card(stringResource(R.string.medicine_title), stringResource(R.string.medicine_helped_unit)) {
+                Bars(Helped.entries.map { stringResource(it.label) to (a.byHelped[it] ?: 0) } + (stringResource(R.string.meal_unknown) to (a.byHelped[null] ?: 0)))
+                a.medicines.forEach { Fact(it.name, it.text(res)) }
+                if (a.medicineDaysLastMonth >= OFTEN_MEDICINE_DAYS) Line(stringResource(R.string.medicine_often, a.medicineDaysLastMonth))
+            }
+        }
         Card(stringResource(R.string.analysis_part), stringResource(R.string.analysis_unit_start)) {
             Bars(PartOfDay.entries.map { stringResource(it.label) to (a.byPart[it] ?: 0) })
         }
@@ -133,6 +149,9 @@ fun findings(a: Analysis, res: Resources, locale: Locale, advice: Boolean = true
         )
     }
     if (a.total == 0) return@buildList
+    if (a.strengthGiven >= MIN_FOR_PATTERN) add(res.getString(R.string.find_strong, a.byStrength[Strength.STRONG] ?: 0, a.strengthGiven))
+    a.previousStrongDays?.let { add(res.getString(R.string.find_strong_before, a.strongDays, it)) }
+    if (a.medicineDays > 0) add(res.getString(R.string.find_medicine, a.medicineDays, a.observedDays))
     val clear = a.clearMeal
     if (advice || a.mealGiven >= MIN_FOR_PATTERN) add(
         when {
@@ -151,6 +170,12 @@ fun findings(a: Analysis, res: Resources, locale: Locale, advice: Boolean = true
         }
         add(res.getString(text, a.byPart[part] ?: 0, a.total))
     }
+}
+
+/** «8 dager, hjalp 5 av 7 ganger» */
+fun MedicineUse.text(res: Resources): String {
+    val used = res.getQuantityString(R.plurals.days, days, days)
+    return if (answered == 0) used else res.getString(R.string.medicine_use, used, helped, answered)
 }
 
 @Composable
