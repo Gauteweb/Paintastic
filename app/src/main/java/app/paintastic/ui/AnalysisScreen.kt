@@ -1,0 +1,194 @@
+package app.paintastic.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.paintastic.R
+import app.paintastic.data.Analysis
+import app.paintastic.data.MIN_FOR_PATTERN
+import app.paintastic.data.Meal
+import app.paintastic.data.PainEntry
+import app.paintastic.data.PartOfDay
+import app.paintastic.data.analyse
+import java.time.Duration
+import java.time.LocalDate
+import java.time.format.TextStyle
+
+private enum class Span(@StringRes val label: Int, val days: Int?) {
+    MONTH(R.string.span_30, 30),
+    QUARTER(R.string.span_90, 90),
+    ALL(R.string.span_all, null),
+}
+
+private val PartOfDay.label: Int
+    get() = when (this) {
+        PartOfDay.NIGHT -> R.string.preset_night
+        PartOfDay.MORNING -> R.string.preset_morning
+        PartOfDay.AFTERNOON -> R.string.part_afternoon
+        PartOfDay.EVENING -> R.string.preset_evening
+    }
+
+@Composable
+fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate) {
+    var span by rememberSaveable { mutableStateOf(Span.MONTH) }
+    val locale = appLocale()
+    val a = remember(entries, today, span) { analyse(entries, today, span.days) }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Span.entries.forEach { s ->
+                PButton(stringResource(s.label), { span = s }, Modifier.weight(1f), filled = s == span, compact = true)
+            }
+        }
+        if (a == null) {
+            Card(stringResource(R.string.analysis_summary)) { Line(stringResource(R.string.analysis_empty)) }
+            return@Column
+        }
+        Card(stringResource(R.string.analysis_summary)) { Findings(a) }
+        if (a.total == 0) return@Column
+
+        Card(stringResource(R.string.analysis_meal), stringResource(R.string.analysis_unit_entries)) {
+            Bars(
+                Meal.entries.map { stringResource(it.label) to (a.byMeal[it] ?: 0) } +
+                    (stringResource(R.string.meal_unknown) to (a.byMeal[null] ?: 0)),
+            )
+            SymptomNames.visible.forEach { s ->
+                val m = a.mealBySymptom.getValue(s)
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                    Swatch(s)
+                    Text(s.displayName(), color = PT.Text, modifier = Modifier.padding(horizontal = 8.dp).weight(1f))
+                    Text(stringResource(R.string.meal_split, m[Meal.BEFORE] ?: 0, m[Meal.AFTER] ?: 0), color = PT.Text)
+                }
+            }
+        }
+        Card(stringResource(R.string.analysis_part), stringResource(R.string.analysis_unit_start)) {
+            Bars(PartOfDay.entries.map { stringResource(it.label) to (a.byPart[it] ?: 0) })
+        }
+        Card(stringResource(R.string.analysis_weekday), stringResource(R.string.analysis_unit_days)) {
+            Bars(a.painDaysByWeekday.map { (d, n) -> d.getDisplayName(TextStyle.FULL, locale).capitalized(locale) to n })
+        }
+        Card(stringResource(R.string.analysis_more)) {
+            a.averageDuration?.let { Fact(stringResource(R.string.fact_duration), it.text()) }
+            Fact(stringResource(R.string.fact_combined), stringResource(R.string.x_of_y, a.combined, a.total))
+            Fact(stringResource(R.string.fact_break), pluralStringResource(R.plurals.days, a.longestBreak, a.longestBreak))
+            a.daysSinceLast?.let {
+                Fact(stringResource(R.string.fact_since), if (it == 0) stringResource(R.string.today) else pluralStringResource(R.plurals.days_ago, it, it))
+            }
+        }
+        Text(stringResource(R.string.analysis_note), color = PT.FgText, fontSize = 13.sp, modifier = Modifier.background(PT.Fg.copy(alpha = PT.PanelAlpha)).padding(12.dp))
+    }
+}
+
+/** Det viktigste i hele setninger. Mønstre nevnes bare når det er nok å bygge på. */
+@Composable
+private fun Findings(a: Analysis) {
+    Line(stringResource(R.string.find_days, a.painDays, a.observedDays))
+    if (a.observedDays >= 14 && a.painDays > 0) {
+        Line(stringResource(R.string.find_per_week, String.format(appLocale(), "%.1f", a.painDays * 7.0 / a.observedDays)))
+    }
+    a.previousPainDays?.let { before ->
+        Line(
+            when {
+                a.painDays > before -> stringResource(R.string.find_more, before)
+                a.painDays < before -> stringResource(R.string.find_fewer, before)
+                else -> stringResource(R.string.find_same)
+            },
+        )
+    }
+    if (a.total == 0) return
+    val clear = a.clearMeal
+    Line(
+        when {
+            a.mealGiven < MIN_FOR_PATTERN -> stringResource(R.string.find_meal_few, MIN_FOR_PATTERN, a.mealGiven)
+            clear == Meal.BEFORE -> stringResource(R.string.find_meal_before, a.byMeal[clear] ?: 0, a.mealGiven)
+            clear == Meal.AFTER -> stringResource(R.string.find_meal_after, a.byMeal[clear] ?: 0, a.mealGiven)
+            else -> stringResource(R.string.find_meal_even, a.byMeal[Meal.BEFORE] ?: 0, a.byMeal[Meal.AFTER] ?: 0)
+        },
+    )
+    a.clearPart?.let { part ->
+        val text = when (part) {
+            PartOfDay.NIGHT -> R.string.find_night
+            PartOfDay.MORNING -> R.string.find_morning
+            PartOfDay.AFTERNOON -> R.string.find_afternoon
+            PartOfDay.EVENING -> R.string.find_evening
+        }
+        Line(stringResource(text, a.byPart[part] ?: 0, a.total))
+    }
+}
+
+@Composable
+private fun Card(title: String, unit: String? = null, content: @Composable () -> Unit) {
+    Panel {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionTitle(title)
+            if (unit != null) Text(unit, color = PT.Muted, fontSize = 13.sp)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun Line(text: String) = Text(text, color = PT.Text)
+
+@Composable
+private fun Fact(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Text(label, color = PT.Text, modifier = Modifier.weight(1f).padding(end = 8.dp))
+        Text(value, color = PT.Text, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Liggende søyler med navn foran og tallet bak. Én farge, for navnet står ved hver søyle. */
+@Composable
+private fun Bars(rows: List<Pair<String, Int>>) {
+    val max = maxOf(1, rows.maxOf { it.second })
+    rows.forEach { (label, n) ->
+        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = PT.Text, maxLines = 1, modifier = Modifier.width(116.dp))
+            Box(Modifier.weight(1f)) {
+                if (n > 0) Box(Modifier.fillMaxWidth(n.toFloat() / max).height(14.dp).background(PT.Link))
+            }
+            Text(n.toString(), color = PT.Text, textAlign = TextAlign.End, modifier = Modifier.width(36.dp))
+        }
+    }
+}
+
+@Composable
+private fun Duration.text(): String {
+    val h = toHours().toInt()
+    val m = (toMinutes() % 60).toInt()
+    return when {
+        h == 0 -> stringResource(R.string.duration_m, m)
+        m == 0 -> stringResource(R.string.duration_h, h)
+        else -> stringResource(R.string.duration_hm, h, m)
+    }
+}

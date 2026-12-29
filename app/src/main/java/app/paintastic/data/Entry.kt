@@ -1,0 +1,63 @@
+package app.paintastic.data
+
+import androidx.annotation.StringRes
+import app.paintastic.R
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.UUID
+
+/** Navnene lagres i filen, så de må ikke endres. */
+enum class Symptom(
+    /** Standardnavnet, eller null for de ekstra plagene, som er skjult til brukeren gir dem et navn. */
+    @StringRes val label: Int?,
+) {
+    HEAD(R.string.symptom_head),
+    STOMACH(R.string.symptom_stomach),
+    NAUSEA(R.string.symptom_nausea),
+    EXTRA1(null),
+    EXTRA2(null),
+}
+
+/** Om det kom før eller etter et måltid. Navnene lagres i filen, så de må ikke endres. */
+enum class Meal(@StringRes val label: Int) {
+    BEFORE(R.string.meal_before),
+    AFTER(R.string.meal_after),
+}
+
+/** Registreringene med bare plagene i [visible]. De som da ikke har noen igjen, utelates. */
+fun List<PainEntry>.onlyShowing(visible: List<Symptom>): List<PainEntry> = mapNotNull { e ->
+    val left = e.symptoms.filterTo(mutableSetOf()) { it in visible }
+    if (left.isEmpty()) null else e.copy(symptoms = left)
+}
+
+/** Én registrering. Er [end] før [start], slutter den dagen etter. Den regnes til dagen den startet. */
+@Serializable
+data class PainEntry(
+    @Serializable(DateSerializer::class) val date: LocalDate,
+    @Serializable(TimeSerializer::class) val start: LocalTime,
+    @Serializable(TimeSerializer::class) val end: LocalTime,
+    val symptoms: Set<Symptom>,
+    /** null = ikke oppgitt, også for registreringer fra før valget fantes. */
+    val meal: Meal? = null,
+    /** Fritekst, tom når ikke noe er skrevet. */
+    val note: String = "",
+    val id: String = UUID.randomUUID().toString(),
+)
+
+object DateSerializer : KSerializer<LocalDate> {
+    override val descriptor = PrimitiveSerialDescriptor("LocalDate", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: LocalDate) = encoder.encodeString(value.toString())
+    override fun deserialize(decoder: Decoder): LocalDate = LocalDate.parse(decoder.decodeString())
+}
+
+object TimeSerializer : KSerializer<LocalTime> {
+    override val descriptor = PrimitiveSerialDescriptor("LocalTime", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: LocalTime) = encoder.encodeString(value.toString())
+    override fun deserialize(decoder: Decoder): LocalTime = LocalTime.parse(decoder.decodeString())
+}

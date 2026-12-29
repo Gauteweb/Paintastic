@@ -1,0 +1,86 @@
+# Paintastic
+
+A small Android app for keeping track of when you have a headache, a stomach ache or feel nauseous –
+and for seeing whether there is a pattern. The app has an English and a Norwegian user interface.
+
+![Screenshots](docs/screenshots.png)
+
+*The entries in the screenshots are made up.*
+
+## Features
+
+**Logging**
+- Choose what hurts (one or more), which day and from when to when. There are shortcuts for today and yesterday,
+  and for night, morning, afternoon and evening.
+- Optionally note whether it came before or after a meal, and add a note of your own.
+- "Show history" lists everything you have logged, and lets you delete entries.
+
+**Charts and analysis**
+- Week and month charts show the number of symptoms per day. Tap a day to see its entries.
+- The Analysis tab shows how often you have been in pain, whether it tends to come before or after meals, the time of
+  day, the day of the week, average duration and the longest break. A pattern is only mentioned when there are enough
+  entries to back it up.
+
+**Make it your own**
+- Up to five symptoms, with names and colours you choose. Clear a name to hide the symptom; its entries are kept.
+- A daily reminder at a time you choose.
+- Themes: Pink (default), Dark pink, Dark, Light, or Automatic, which follows the phone's dark mode.
+- Your own background image, and three text sizes.
+
+The app is in Norwegian when Norwegian is the phone's first language, and in English otherwise.
+
+## Privacy
+
+Everything you log stays on your phone. The app has no internet access, no account, no ads and no tracking.
+Background images are chosen with Android's own photo picker, so the app only sees the one image you pick.
+
+There is no backup: **uninstalling the app or losing the phone deletes your entries.** Updating the app keeps them.
+
+Paintastic is a diary, not a medical device. The analysis shows what happens at the same time, not what the cause is.
+Talk to a doctor if you are worried about your symptoms.
+
+## Installing
+
+1. Download `Paintastic.apk` from the [latest release](https://github.com/Gauteweb/Paintastic/releases/latest).
+2. Open the file on your phone, and allow installing from unknown sources for the app you open it with.
+
+Requires Android 9 (API 28) or newer. To update, install the new version on top of the old one.
+
+On Xiaomi phones, and some others, you may have to allow autostart and turn off battery restrictions for Paintastic
+for the daily reminder to arrive.
+
+## Building it yourself
+
+You need JDK 17 and the Android SDK (platform 35).
+
+```bash
+echo "sdk.dir=/path/to/Android/Sdk" > local.properties
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # also draws screenshots to app/build/screenshots
+```
+
+`./gradlew assembleRelease` gives a small, optimised APK. It is unsigned by default; add
+`signReleaseWithDebugKey=true` to `local.properties` to sign it with your debug key. An APK can only update an
+installation that was signed with the same key.
+
+## Technical
+
+Kotlin and Jetpack Compose (Material 3 with a custom theme shared with
+[Feditastic](https://github.com/Gauteweb/Feditastic)). Entries are stored as JSON in the app's private folder. The
+source code is in `app/src/main/java/app/paintastic/`:
+
+- `data/` – entries, statistics, analysis and settings
+- `ui/` – screens, theme and components
+- `Reminder.kt` – the daily reminder
+
+The code comments are in Norwegian.
+
+## License
+
+Copyright © 2026 Gaute Holmin
+
+Paintastic is free software, licensed under the
+[GNU General Public License version 3 or later (GPL-3.0-or-later)](https://www.gnu.org/licenses/gpl-3.0.html).
+The full text is in [`LICENSE`](LICENSE). The program comes without any warranty.
+
+Third-party libraries (Jetpack Compose, kotlinx.serialization and others) are Apache-2.0 licensed.
