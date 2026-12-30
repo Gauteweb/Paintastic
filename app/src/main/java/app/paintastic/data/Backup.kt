@@ -41,7 +41,7 @@ data class Backup(
             }
             if (backup.app != APP || backup.version > VERSION) throw IOException("${backup.app} ${backup.version}")
             // Listene i appen tåler ikke to registreringer med samme id
-            return backup.copy(entries = backup.entries.filter { it.symptoms.isNotEmpty() }.distinctBy { it.id })
+            return backup.copy(entries = backup.entries.filter { it.symptoms.isNotEmpty() || it.onlyMedicine }.distinctBy { it.id })
         }
     }
 }

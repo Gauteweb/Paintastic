@@ -27,6 +27,9 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.percentOffset
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -194,6 +197,36 @@ class FeatureTest {
         assertEquals(listOf(Symptom.HEAD, Symptom.STOMACH, Symptom.EXTRA1), SymptomNames.visible)
         assertEquals("Rygg", SymptomNames[Symptom.EXTRA1])
         assertEquals(PainColor.RED, SymptomColors[Symptom.HEAD])
+    }
+
+    @Test fun `sikkerhetskopi til telefonen eller Google Disk`() {
+        store.add(entry(0, note = "min"))
+        val uri = Uri.parse("content://test/kopi.json")
+        val out = java.io.ByteArrayOutputStream()
+        shadowOf(compose.activity.contentResolver).registerOutputStream(uri, out)
+        val drive = android.content.ComponentName("com.google.android.apps.docs", "Upload")
+        shadowOf(compose.activity.packageManager).run {
+            addActivityIfNotPresent(drive)
+            addIntentFilterForActivity(drive, android.content.IntentFilter(Intent.ACTION_SEND).apply { addCategory(Intent.CATEGORY_DEFAULT); addDataType("application/json") })
+        }
+        show(uri)
+        compose.onNodeWithContentDescription("Innstillinger").performClick()
+        compose.onNodeWithText("Lagre kopi").performScrollTo().performClick()
+        shot("kopi-valg")
+        compose.onNodeWithText("På telefonen").performClick()
+        waitForToast("Sikkerhetskopien er lagret")
+        assertEquals(store.entries.value, Backup.decode(out.toString()).entries)
+
+        compose.onNodeWithText("Lagre kopi").performScrollTo().performClick()
+        compose.onNodeWithText("Google Disk").performClick()
+        var sent: Intent? = null
+        compose.waitUntil(10_000) { compose.waitForIdle(); sent = shadowOf(compose.activity).nextStartedActivity; sent != null }
+        assertEquals("com.google.android.apps.docs", sent!!.`package`)
+        assertTrue(sent!!.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertEquals(sent!!.clipData!!.getItemAt(0).uri.lastPathSegment, app.paintastic.ui.backupFolder(compose.activity).list()!!.single())
+        assertEquals(store.entries.value, Backup.decode(app.paintastic.ui.backupFolder(compose.activity).listFiles()!!.single().readText()).entries)
+        compose.runOnIdle { app.paintastic.ui.eraseAll(compose.activity, store) }
+        assertFalse(app.paintastic.ui.backupFolder(compose.activity).exists())
     }
 
     @Test fun `gjenoppretting sletter aldri og velger den nyeste`() {
@@ -453,6 +486,65 @@ class FeatureTest {
         compose.waitForIdle()
         val changed = store.entries.value.first()
         assertEquals(Triple(null, "", null), Triple(changed.strength, changed.medicine, changed.helped))
+    }
+
+    @Test fun `medisin uten vondt registreres og teller ikke som vondt`() {
+        show()
+        compose.onNode(hasText("Hodet") and isToggleable()).performClick()
+        compose.onNodeWithText("Sterk").performClick()
+        compose.onNodeWithText("Ikke vondt, bare medisin").performClick()
+        compose.onNodeWithText("Hvor sterkt? (valgfritt)").assertDoesNotExist()
+        compose.onNodeWithText("Lagre").performScrollTo().assertIsNotEnabled()
+        compose.onAllNodes(hasSetTextAction()).onLast().performScrollTo().performTextReplacement("Paracet")
+        compose.onNodeWithText("Hjalp det?").assertDoesNotExist()
+        shot("bare-medisin")
+        compose.onNodeWithText("Lagre").performScrollTo().performClick()
+        compose.waitForIdle()
+        val saved = store.entries.value.single()
+        assertTrue(saved.onlyMedicine)
+        assertEquals(saved.start, saved.end)
+        assertNull(saved.strength)
+        assertEquals(listOf(saved), EntryStore(File(tmp.root, "entries.json")).entries.value)
+        assertEquals(listOf(saved), Backup.decode(currentBackup(store).encode()).entries)
+
+        compose.onNodeWithText("Uke").performClick()
+        compose.onNodeWithText("Vondt 0 av 2 dager").assertExists()
+        compose.onNodeWithText("Analyse").performClick()
+        compose.onNodeWithText("Du hadde vondt 0 av 1 dager.").assertExists()
+        compose.onNodeWithText("Du tok medisin 1 av 1 dager.").assertExists()
+        shot("bare-medisin-analyse")
+        compose.onNodeWithText("Spør KI").performScrollTo().performClick()
+        compose.onNodeWithText("14:00; Ikke vondt; Medisin: Paracet", substring = true).assertExists()
+    }
+
+    @Test fun `grafen kan vise bare medisin`() {
+        store.put(listOf(
+            entry(0, id = "vondt"), entry(0, id = "pille", hour = 12).copy(symptoms = emptySet(), medicine = "Ibux", end = LocalTime.of(12, 0)),
+            entry(1).copy(medicine = "Paracet"), entry(7),
+        ))
+        show()
+        compose.onNodeWithText("Uke").performClick()
+        compose.onNode(hasText("Medisin") and hasClickAction()).performClick()
+        compose.onNodeWithText("Medisin 2 av 2 dager").assertExists()
+        compose.onNodeWithText("Hodet").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Mandag 28. desember: Paracet. Tirsdag 29. desember: Ibux").performTouchInput { click(percentOffset(0.27f, 0.5f)) }
+        compose.onNodeWithText("Medisin: Ibux").assertExists()
+        compose.onNodeWithText("Hodet").assertDoesNotExist() // vondt uten medisin er ikke med
+        shot("medisin-uke")
+        compose.onNodeWithContentDescription("Forrige").performClick()
+        compose.onAllNodesWithText("Ingen medisin registrert i denne perioden.").onFirst().assertExists()
+        compose.onNodeWithText("Antall").performClick()
+        compose.onNodeWithText("Vondt 1 av 7 dager").assertExists()
+    }
+
+    @Test fun `bare medisin holdes utenfor smertetallene`() {
+        val pill = entry(0).copy(symptoms = emptySet(), medicine = "Paracet", end = LocalTime.of(9, 0))
+        val a = analyse(listOf(pill, entry(3).copy(medicine = "Paracet", helped = Helped.YES)), today, 30)!!
+        assertEquals(listOf(1, 1, 3, 3), listOf(a.painDays, a.total, a.daysSinceLast, a.longestBreak))
+        assertEquals(150L, a.averageDuration!!.toMinutes())
+        assertEquals(2, a.medicineDays)
+        assertEquals(1, a.byHelped.values.sum())
+        assertNull(analyse(listOf(pill), today, 30)!!.daysSinceLast)
     }
 
     @Test fun `historikken viser ti og saa flere`() {

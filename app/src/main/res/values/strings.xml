@@ -115,8 +115,12 @@
     <string name="edit_title">Edit entry</string>
     <string name="reminder_info">You will not be reminded on days when you have already logged something.</string>
     <string name="backup_title">Backup</string>
-    <string name="backup_info">Your entries exist only on this phone. Save a copy so you can get them back, or to move them to another phone. The names and colours of the symptoms are included.\n\nThe file is not encrypted, so keep it somewhere only you have access to.</string>
+    <string name="backup_info">Your entries exist only on this phone. Save a copy so you can get them back, or to move them to another phone. The names and colours of the symptoms are included.\n\nThe file is not encrypted, so keep it somewhere only you have access to.\n\nIf the copy is in Google Drive, tap “Restore” and choose Drive in the menu at the top left.</string>
     <string name="backup_save">Save copy</string>
+    <string name="backup_where">Where do you want to save the copy?</string>
+    <string name="backup_phone">On this phone</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_info">Google Drive opens, and you choose the account and folder there. The copy contains everything you have logged, including your notes.</string>
     <string name="backup_open">Restore</string>
     <string name="backup_saved">The backup is saved</string>
     <string name="restore_title">Restore the backup?</string>
@@ -195,6 +199,10 @@
     <string name="strength_strong">Severe</string>
     <string name="medicine_title">Medicine</string>
     <string name="which_medicine">Medicine (optional)</string>
+    <string name="only_medicine">No pain, just medicine</string>
+    <string name="no_pain">No pain</string>
+    <string name="which_medicine_required">Which medicine?</string>
+    <string name="medicine_when">When did you take it?</string>
     <string name="medicine_hint">For example paracetamol 1 g</string>
     <string name="did_help">Did it help?</string>
     <string name="helped_yes">Yes</string>
@@ -208,6 +216,10 @@
     <string name="strength_line">Strength: %1$s</string>
     <string name="chart_count">Number</string>
     <string name="chart_strength_caption">The strongest that day. A small line means that the strength is not given.</string>
+    <string name="chart_medicine_caption">Entries with medicine per day</string>
+    <string name="days_with_medicine">Medicine on %1$d of %2$d days</string>
+    <string name="day_no_medicine">No medicine logged on this day.</string>
+    <string name="period_no_medicine">No medicine logged in this period.</string>
     <string name="strong_days">Severe pain</string>
     <string name="medicine_days">Days with medicine</string>
     <string name="medicine_helped_unit">Whether it helped, number of entries</string>
@@ -219,7 +231,7 @@
     <string name="history_more">Show more</string>
     <string name="info_button">About the app</string>
     <string name="info_title">What can you use Paintastic for?</string>
-    <string name="info_register">Note when you have pain in your head, stomach or elsewhere. Choose the day and time, and if you like, strength, meal, medicine and a note.</string>
+    <string name="info_register">Note when you have pain in your head, stomach or elsewhere. Choose the day and time, and if you like, strength, meal, medicine and a note. You can also log medicine without having been in pain.</string>
     <string name="info_charts_title">Week and Month</string>
     <string name="info_charts">See how often you have pain, and how strong it is. Tap a day in the chart to see, edit or delete its entries.</string>
     <string name="info_analysis">Find patterns, such as whether it mostly comes after meals, and whether the medicine helps. You can also make a PDF report for your doctor or ask an AI service.</string>

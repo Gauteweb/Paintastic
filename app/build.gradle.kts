@@ -20,8 +20,8 @@ android {
         applicationId = "app.paintastic"
         minSdk = 28
         targetSdk = 35
-        versionCode = 20 // må alltid øke, uansett hva versionName er
-        versionName = "1.7"
+        versionCode = 21 // må alltid øke, uansett hva versionName er
+        versionName = "1.8"
     }
 
     buildTypes {

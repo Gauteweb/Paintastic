@@ -34,7 +34,7 @@ fun List<PainEntry>.medicines(): List<MedicineUse> = filter { it.medicine.isNotE
 /** Fra så mange dager med medisin i måneden vises rådet om hyppig bruk. */
 const val OFTEN_MEDICINE_DAYS = 10
 
-/** Hva registreringene i en periode forteller. Alle tellinger er registreringer, om ikke annet står. */
+/** Hva registreringene i en periode forteller. Alle tellinger er registreringer med vondt, om ikke annet står. */
 data class Analysis(
     /** Første dag analysen dekker. */
     val from: LocalDate,
@@ -61,10 +61,11 @@ data class Analysis(
     val strongDays: Int,
     /** Som [previousPainDays], og bare når styrken er oppgitt ofte nok i begge periodene til å sammenligne. */
     val previousStrongDays: Int?,
+    /** Også dager med bare medisin, som i [medicineDaysLastMonth] og [medicines]. */
     val medicineDays: Int,
     /** Alltid de siste 30 dagene, uansett periode. */
     val medicineDaysLastMonth: Int,
-    /** Om medisinen hjalp, bare registreringer med medisin. */
+    /** Om medisinen hjalp, bare registreringer med både vondt og medisin. */
     val byHelped: Map<Helped?, Int>,
     /** Mest brukt først. */
     val medicines: List<MedicineUse>,
@@ -88,7 +89,9 @@ fun analyse(all: List<PainEntry>, today: LocalDate, days: Int?): Analysis? {
     val first = entries.minOfOrNull { it.date } ?: return null
     val periodStart = days?.let { today.minusDays(it - 1L) }
     val from = if (periodStart != null && periodStart > first) periodStart else first
-    val shown = entries.filter { it.date >= from }
+    val taken = entries.filter { it.date >= from }
+    val pain = entries.filterNot { it.onlyMedicine }
+    val shown = pain.filter { it.date >= from }
     val painDates = shown.map { it.date }.toSortedSet()
     val observed = generateSequence(from) { it.plusDays(1) }.takeWhile { it <= today }.toList()
 
@@ -97,7 +100,7 @@ fun analyse(all: List<PainEntry>, today: LocalDate, days: Int?): Analysis? {
 
     val previous = periodStart?.let { start ->
         val previousStart = start.minusDays(days.toLong())
-        if (first > previousStart) null else entries.filter { it.date >= previousStart && it.date < start }
+        if (first > previousStart) null else pain.filter { it.date >= previousStart && it.date < start }
     }
     fun List<PainEntry>.days(which: (PainEntry) -> Boolean = { true }) = filter(which).distinctBy { it.date }.size
     fun List<PainEntry>.strengthKnown() = count { it.strength != null } >= MIN_FOR_PATTERN
@@ -114,16 +117,16 @@ fun analyse(all: List<PainEntry>, today: LocalDate, days: Int?): Analysis? {
         painDaysByWeekday = DayOfWeek.entries.associateWith { d -> painDates.count { it.dayOfWeek == d } },
         averageDuration = shown.takeIf { it.isNotEmpty() }?.map { it.duration.toMinutes() }?.average()?.let { Duration.ofMinutes(Math.round(it)) },
         longestBreak = longest,
-        daysSinceLast = entries.maxOf { it.date }.let { DAYS.between(it, today).toInt() },
+        daysSinceLast = pain.maxOfOrNull { it.date }?.let { DAYS.between(it, today).toInt() },
         combined = shown.count { it.symptoms.size > 1 },
         previousPainDays = previous?.days(),
         byStrength = (Strength.entries + null).associateWith { s -> shown.count { it.strength == s } },
         strongDays = shown.days { it.strength == Strength.STRONG },
         previousStrongDays = previous?.takeIf { it.strengthKnown() && shown.strengthKnown() }?.days { it.strength == Strength.STRONG },
-        medicineDays = shown.days { it.medicine.isNotEmpty() },
+        medicineDays = taken.days { it.medicine.isNotEmpty() },
         medicineDaysLastMonth = entries.days { it.medicine.isNotEmpty() && it.date > today.minusDays(30) },
         byHelped = (Helped.entries + null).associateWith { h -> shown.count { it.medicine.isNotEmpty() && it.helped == h } },
-        medicines = shown.medicines().sortedByDescending { it.days },
+        medicines = taken.medicines().sortedByDescending { it.days },
     )
 }
 

@@ -188,7 +188,7 @@ class ScreenTest {
         field(3).performTextReplacement("x".repeat(50))
         shot("innstillinger")
         compose.onNodeWithText("Lagre").performClick()
-        compose.onAllNodes(isToggleable()).assertCountEquals(3)
+        compose.onAllNodes(isToggleable()).assertCountEquals(4) // tre plager og «bare medisin»
         box("Hodet").assertDoesNotExist()
         box("Magekrampe").assertExists()
         box("x".repeat(30)).assertExists()
@@ -236,7 +236,7 @@ class ScreenTest {
     @Test fun `egne navn vises overalt`() {
         sample(); show()
         compose.onNodeWithContentDescription("Innstillinger").assertIsDisplayed()
-        compose.onAllNodes(isToggleable()).assertCountEquals(3)
+        compose.onAllNodes(isToggleable()).assertCountEquals(4) // tre plager og «bare medisin»
         compose.runOnIdle { saveNames(listOf(" Migrene ") + defaults.drop(1), defaults) }
         box("Migrene").assertExists()
         compose.runOnIdle { SymptomNames.load() } // som etter omstart

@@ -51,6 +51,9 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, color = PT.TopBarText, fontWeight = FontWeight.Bold, modifier = modifier)
 }
 
+/** «09:00–11:30», eller bare klokkeslettet for medisin uten vondt. */
+fun PainEntry.timeText(): String = if (onlyMedicine) start.clockText() else "${start.clockText()}–${end.clockText()}"
+
 /** «Medisin: Paracet (hjalp litt)», eller null når ikke noe er oppgitt. */
 fun PainEntry.medicineText(res: Resources): String? = when {
     medicine.isEmpty() -> null
@@ -91,7 +94,8 @@ fun EntryRow(entry: PainEntry, trailing: @Composable () -> Unit = {}) {
         Row(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(entry.date.dayText(appLocale()), color = PT.Text, fontWeight = FontWeight.Bold)
-                Text("${entry.start.clockText()}–${entry.end.clockText()}", color = PT.FgText)
+                Text(entry.timeText(), color = PT.FgText)
+                if (entry.onlyMedicine) Text(stringResource(R.string.no_pain), color = PT.FgText)
                 entry.strength?.let { Text(stringResource(R.string.strength_line, stringResource(it.label)), color = PT.FgText) }
                 entry.meal?.let { Text(stringResource(it.label), color = PT.FgText) }
                 entry.symptoms.sorted().forEach { s ->
@@ -110,11 +114,11 @@ fun EntryRow(entry: PainEntry, trailing: @Composable () -> Unit = {}) {
     }
 }
 
-/** Dialog i samme stil som i Feditastic: skarpe hjørner og tynn kant. */
+/** Dialog i samme stil som i Feditastic: skarpe hjørner og tynn kant. Uten [confirm] ligger valgene i [content]. */
 @Composable
 fun PDialog(
     title: String,
-    confirm: String,
+    confirm: String?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     dismiss: String = stringResource(R.string.cancel),
@@ -126,7 +130,7 @@ fun PDialog(
         containerColor = PT.Fg,
         title = { Text(title, color = PT.TopBarText, fontWeight = FontWeight.Bold) },
         text = content,
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = PT.Link) } },
+        confirmButton = { if (confirm != null) TextButton(onClick = onConfirm) { Text(confirm, color = PT.Link) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(dismiss, color = PT.Link) } },
     )
 }

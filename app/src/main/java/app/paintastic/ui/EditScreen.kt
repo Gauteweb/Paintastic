@@ -48,7 +48,7 @@ fun EditScreen(entry: PainEntry, today: LocalDate, medicines: List<String>, onSa
                         stringResource(R.string.save),
                         onClick = {
                             // Skjulte plager vises ikke i skjemaet, men skal ikke forsvinne av den grunn
-                            val hidden = entry.symptoms - SymptomNames.visible.toSet()
+                            val hidden = if (form.onlyMedicine) emptySet() else entry.symptoms - SymptomNames.visible.toSet()
                             val changed = form.applyTo(entry).copy(symptoms = form.chosen + hidden, edited = System.currentTimeMillis())
                             try {
                                 onSave(changed)

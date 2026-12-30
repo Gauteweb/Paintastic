@@ -1,5 +1,6 @@
 package app.paintastic.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -48,9 +49,17 @@ import app.paintastic.data.PainEntry
 import app.paintastic.data.Strength
 import app.paintastic.data.Period
 import app.paintastic.data.countPerDay
+import app.paintastic.data.medicines
 import java.time.LocalDate
 import java.time.format.TextStyle as DateTextStyle
 import java.time.temporal.IsoFields
+
+/** Hva søylene viser. */
+private enum class ChartView(@StringRes val label: Int, @StringRes val caption: Int) {
+    COUNT(R.string.chart_count, R.string.chart_caption),
+    STRENGTH(R.string.strength_title, R.string.chart_strength_caption),
+    MEDICINE(R.string.medicine_title, R.string.chart_medicine_caption),
+}
 
 enum class ChartKind { WEEK, MONTH }
 
@@ -65,12 +74,22 @@ fun ChartScreen(entries: List<PainEntry>, today: LocalDate, kind: ChartKind, onE
     }
     var selected by rememberSaveable(period.first) { mutableStateOf<LocalDate?>(null) }
     val days = remember(entries, period) { countPerDay(entries, period) }
-    val shown = entries.filter { it.date == selected }
-    val inPeriod = entries.filter { it.date in period }
-    var byStrength by rememberSaveable { mutableStateOf(false) }
-    // Valget vises først når det er noe å vise
-    val hasStrength = entries.any { it.strength != null }
-    val strongest = if (byStrength && hasStrength) inPeriod.groupBy { it.date }.mapValues { (_, day) -> day.mapNotNull { it.strength }.maxOrNull() } else null
+    var chosen by rememberSaveable { mutableStateOf(ChartView.COUNT) }
+    // Valgene vises først når det er noe å vise
+    val views = ChartView.entries.filter { v ->
+        when (v) {
+            ChartView.COUNT -> true
+            ChartView.STRENGTH -> entries.any { it.strength != null }
+            ChartView.MEDICINE -> entries.any { it.medicine.isNotEmpty() }
+        }
+    }
+    val view = chosen.takeIf { it in views } ?: ChartView.COUNT
+    val onlyMedicine = view == ChartView.MEDICINE
+    val relevant = if (onlyMedicine) entries.filter { it.medicine.isNotEmpty() } else entries
+    val shown = relevant.filter { it.date == selected }
+    val inPeriod = relevant.filter { it.date in period }
+    val taken = if (onlyMedicine) inPeriod.groupBy({ it.date }, { it.medicine }) else null
+    val strongest = if (view == ChartView.STRENGTH) inPeriod.filterNot { it.onlyMedicine }.groupBy { it.date }.mapValues { (_, day) -> day.mapNotNull { it.strength }.maxOrNull() } else null
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -81,15 +100,14 @@ fun ChartScreen(entries: List<PainEntry>, today: LocalDate, kind: ChartKind, onE
             Panel {
                 PeriodHeader(kind, period, canGoForward = offset < 0, onMove = { offset += it })
                 Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (hasStrength) {
+                    if (views.size > 1) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PButton(stringResource(R.string.chart_count), { byStrength = false }, Modifier.weight(1f), filled = strongest == null, compact = true)
-                            PButton(stringResource(R.string.strength_title), { byStrength = true }, Modifier.weight(1f), filled = strongest != null, compact = true)
+                            views.forEach { v -> PButton(stringResource(v.label), { chosen = v }, Modifier.weight(1f), filled = v == view, compact = true) }
                         }
                     }
-                    Text(stringResource(if (strongest == null) R.string.chart_caption else R.string.chart_strength_caption), color = PT.Muted, fontSize = 13.sp)
-                    PainChart(days, kind, selected, strongest, onSelect = { selected = if (selected == it) null else it })
-                    Summary(days, inPeriod, today)
+                    Text(stringResource(view.caption), color = PT.Muted, fontSize = 13.sp)
+                    PainChart(days, kind, selected, strongest, taken, onSelect = { selected = if (selected == it) null else it })
+                    if (onlyMedicine) MedicineSummary(days, inPeriod, today) else Summary(days, inPeriod, today)
                 }
             }
         }
@@ -99,14 +117,14 @@ fun ChartScreen(entries: List<PainEntry>, today: LocalDate, kind: ChartKind, onE
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             SectionTitle(selected!!.dayText(appLocale()))
-                            if (shown.isEmpty()) Text(stringResource(R.string.day_empty), color = PT.Text)
+                            if (shown.isEmpty()) Text(stringResource(if (onlyMedicine) R.string.day_no_medicine else R.string.day_empty), color = PT.Text)
                         }
                         PButton(stringResource(R.string.close), { selected = null }, compact = true)
                     }
                 }
             }
         } else {
-            val text = if (days.all { it.total == 0 }) R.string.period_empty else R.string.day_hint
+            val text = if (inPeriod.isNotEmpty()) R.string.day_hint else if (onlyMedicine) R.string.period_no_medicine else R.string.day_hint
             item { Panel { Text(stringResource(text), color = PT.Text, modifier = Modifier.padding(12.dp)) } }
         }
         items(shown, key = { it.id }) { e -> EntryRow(e) { EntryActions(e, onEdit, onDelete) } }
@@ -170,20 +188,38 @@ private fun Summary(days: List<DayCount>, entries: List<PainEntry>, today: Local
     }
 }
 
-/** Stablede søyler, én per dag, eller den sterkeste smerten hver dag når [strongest] er satt. Trykk på en dag for å se bare den i listen under. */
+/** Antall dager med medisin, i alt og for hver av dem. */
 @Composable
-private fun PainChart(days: List<DayCount>, kind: ChartKind, selected: LocalDate?, strongest: Map<LocalDate, Strength?>?, onSelect: (LocalDate) -> Unit) {
+private fun MedicineSummary(days: List<DayCount>, entries: List<PainEntry>, today: LocalDate) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.days_with_medicine, entries.distinctBy { it.date }.size, days.count { it.date <= today }),
+            color = PT.Text, fontWeight = FontWeight.Bold,
+        )
+        entries.medicines().sortedByDescending { it.days }.forEach { m ->
+            Row {
+                Text(m.name, color = PT.Text, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                Text(pluralStringResource(R.plurals.days, m.days, m.days), color = PT.Text)
+            }
+        }
+    }
+}
+
+/** Stablede søyler, én per dag, eller den sterkeste smerten hver dag når [strongest] er satt, eller medisinene hver dag når [taken] er satt. Trykk på en dag for å se bare den i listen under. */
+@Composable
+private fun PainChart(days: List<DayCount>, kind: ChartKind, selected: LocalDate?, strongest: Map<LocalDate, Strength?>?, taken: Map<LocalDate, List<String>>?, onSelect: (LocalDate) -> Unit) {
     val locale = appLocale()
     val measurer = rememberTextMeasurer()
     val axis = TextStyle(color = PT.FgText, fontSize = 12.sp)
     val names = SymptomNames.visible.associateWith { it.displayName() }
     val strengths = Strength.entries.associateWith { stringResource(it.label) }
     val unknown = stringResource(R.string.meal_unknown)
-    val description = days.filter { it.total > 0 }.joinToString(". ") { day ->
-        day.date.dayText(locale) + ": " + if (strongest != null) strengths[strongest[day.date]] ?: unknown else day.counts.filterValues { it > 0 }.entries.joinToString { "${names[it.key]} ${it.value}" }
-    }.ifEmpty { stringResource(R.string.period_empty) }
+    fun DayCount.shownTotal() = if (taken != null) taken[date].orEmpty().size else total
+    val description = days.filter { it.shownTotal() > 0 }.joinToString(". ") { day ->
+        day.date.dayText(locale) + ": " + if (taken != null) taken.getValue(day.date).joinToString() else if (strongest != null) strengths[strongest[day.date]] ?: unknown else day.counts.filterValues { it > 0 }.entries.joinToString { "${names[it.key]} ${it.value}" }
+    }.ifEmpty { stringResource(if (taken != null) R.string.period_no_medicine else R.string.period_empty) }
 
-    val step = if (strongest != null) 1 else maxOf(1, (days.maxOf { it.total } + 3) / 4)
+    val step = if (strongest != null) 1 else maxOf(1, (days.maxOf { it.shownTotal() } + 3) / 4)
     val top = if (strongest != null) Strength.entries.size else step * 4
     val axisWidth = if (strongest != null) 60.dp else 24.dp
 
@@ -227,7 +263,11 @@ private fun PainChart(days: List<DayCount>, kind: ChartKind, selected: LocalDate
                 val h = strongest[day.date]?.let { (it.ordinal + 1) * unit } ?: 3.dp.toPx()
                 drawRect(if (strongest[day.date] == null) PT.Muted else PT.Link, Offset(center - bar / 2, y - h), Size(bar, h))
             }
-            if (strongest == null) SymptomNames.visible.forEach { s ->
+            if (taken != null) {
+                val h = day.shownTotal() * unit
+                if (h > 0) drawRect(PT.Link, Offset(center - bar / 2, y - h), Size(bar, h))
+                y -= h
+            } else if (strongest == null) SymptomNames.visible.forEach { s ->
                 val h = (day.counts[s] ?: 0) * unit
                 if (h > 0) {
                     // Litt luft mellom delene i stedet for strek rundt dem
@@ -236,8 +276,8 @@ private fun PainChart(days: List<DayCount>, kind: ChartKind, selected: LocalDate
                     below = gap
                 }
             }
-            if (kind == ChartKind.WEEK && strongest == null && day.total > 0) {
-                val text = measurer.measure(day.total.toString(), axis.copy(fontWeight = FontWeight.Bold))
+            if (kind == ChartKind.WEEK && strongest == null && day.shownTotal() > 0) {
+                val text = measurer.measure(day.shownTotal().toString(), axis.copy(fontWeight = FontWeight.Bold))
                 drawText(text, topLeft = Offset(center - text.size.width / 2f, y - text.size.height - 2.dp.toPx()))
             }
             val label = when (kind) {

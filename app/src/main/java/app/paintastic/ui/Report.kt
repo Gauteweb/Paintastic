@@ -168,7 +168,7 @@ class Report(
     /** Per dag for en kort periode, ellers dager med vondt per uke eller måned, så søylene ikke blir for tynne. */
     private fun chart() {
         val span = ChronoUnit.DAYS.between(analysis.from, today) + 1
-        val pain = entries.map { it.date }.distinct()
+        val pain = entries.filterNot { it.onlyMedicine }.map { it.date }.distinct()
         fun steps(first: LocalDate, next: (LocalDate) -> LocalDate) = generateSequence(first, next).takeWhile { it <= today }.map { from ->
             val to = next(from)
             from to listOf(pain.count { it >= from && it < to } to ACCENT)
@@ -286,13 +286,13 @@ class Report(
         title(res.getString(R.string.report_entries), 60f)
         listHeader()
         entries.sortedWith(compareBy({ it.date }, { it.start })).forEach { e ->
-            val names = wrap(e.symptoms.sorted().mapNotNull { symptoms[it]?.first }.joinToString(), strengthX - symptomX - 8f, body)
+            val names = wrap(if (e.onlyMedicine) res.getString(R.string.no_pain) else e.symptoms.sorted().mapNotNull { symptoms[it]?.first }.joinToString(), strengthX - symptomX - 8f, body)
             if (ensure(names.size * 13f + 8f)) listHeader()
             fill.color = LINE
             canvas.drawRect(MARGIN, y, RIGHT, y + 0.5f, fill)
             y += 13f
             canvas.drawText(e.date.fullText(locale), MARGIN, y, body)
-            canvas.drawText("${e.start.clockText()}–${e.end.clockText()}", timeX, y, body)
+            canvas.drawText(e.timeText(), timeX, y, body)
             e.strength?.let { canvas.drawText(res.getString(it.label), strengthX, y, body) }
             e.meal?.let { canvas.drawText(res.getString(it.label), mealX, y, body) }
             names.forEachIndexed { i, line ->

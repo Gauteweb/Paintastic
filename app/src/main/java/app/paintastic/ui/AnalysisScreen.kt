@@ -84,22 +84,24 @@ fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate, onAsk: (days: Int
             return@Column
         }
         Card(stringResource(R.string.analysis_summary)) { findings(a, res, locale).forEach { Line(it) } }
-        if (a.total == 0) return@Column
+        if (a.total == 0 && a.medicineDays == 0) return@Column
 
         ReportButton(entries.filter { it.date in a.from..today }, a, today)
         PButton(stringResource(R.string.ask_button), { onAsk(span.days) }, Modifier.fillMaxWidth(), icon = Icons.Filled.AutoAwesome)
 
-        Card(stringResource(R.string.analysis_meal), stringResource(R.string.analysis_unit_entries)) {
-            Bars(
-                Meal.entries.map { stringResource(it.label) to (a.byMeal[it] ?: 0) } +
-                    (stringResource(R.string.meal_unknown) to (a.byMeal[null] ?: 0)),
-            )
-            SymptomNames.visible.forEach { s ->
-                val m = a.mealBySymptom.getValue(s)
-                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                    Swatch(s)
-                    Text(s.displayName(), color = PT.Text, modifier = Modifier.padding(horizontal = 8.dp).weight(1f))
-                    Text(stringResource(R.string.meal_split, m[Meal.BEFORE] ?: 0, m[Meal.AFTER] ?: 0), color = PT.Text)
+        if (a.total > 0) {
+            Card(stringResource(R.string.analysis_meal), stringResource(R.string.analysis_unit_entries)) {
+                Bars(
+                    Meal.entries.map { stringResource(it.label) to (a.byMeal[it] ?: 0) } +
+                        (stringResource(R.string.meal_unknown) to (a.byMeal[null] ?: 0)),
+                )
+                SymptomNames.visible.forEach { s ->
+                    val m = a.mealBySymptom.getValue(s)
+                    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                        Swatch(s)
+                        Text(s.displayName(), color = PT.Text, modifier = Modifier.padding(horizontal = 8.dp).weight(1f))
+                        Text(stringResource(R.string.meal_split, m[Meal.BEFORE] ?: 0, m[Meal.AFTER] ?: 0), color = PT.Text)
+                    }
                 }
             }
         }
@@ -109,24 +111,26 @@ fun AnalysisScreen(entries: List<PainEntry>, today: LocalDate, onAsk: (days: Int
             }
         }
         if (a.medicines.isNotEmpty()) {
-            Card(stringResource(R.string.medicine_title), stringResource(R.string.medicine_helped_unit)) {
-                Bars(Helped.entries.map { stringResource(it.label) to (a.byHelped[it] ?: 0) } + (stringResource(R.string.meal_unknown) to (a.byHelped[null] ?: 0)))
+            Card(stringResource(R.string.medicine_title), if (a.byHelped.values.sum() > 0) stringResource(R.string.medicine_helped_unit) else null) {
+                if (a.byHelped.values.sum() > 0) Bars(Helped.entries.map { stringResource(it.label) to (a.byHelped[it] ?: 0) } + (stringResource(R.string.meal_unknown) to (a.byHelped[null] ?: 0)))
                 a.medicines.forEach { Fact(it.name, it.text(res)) }
                 if (a.medicineDaysLastMonth >= OFTEN_MEDICINE_DAYS) Line(stringResource(R.string.medicine_often, a.medicineDaysLastMonth))
             }
         }
-        Card(stringResource(R.string.analysis_part), stringResource(R.string.analysis_unit_start)) {
-            Bars(PartOfDay.entries.map { stringResource(it.label) to (a.byPart[it] ?: 0) })
-        }
-        Card(stringResource(R.string.analysis_weekday), stringResource(R.string.analysis_unit_days)) {
-            Bars(a.painDaysByWeekday.map { (d, n) -> d.getDisplayName(TextStyle.FULL, locale).capitalized(locale) to n })
-        }
-        Card(stringResource(R.string.analysis_more)) {
-            a.averageDuration?.let { Fact(stringResource(R.string.fact_duration), it.text(res)) }
-            Fact(stringResource(R.string.fact_combined), stringResource(R.string.x_of_y, a.combined, a.total))
-            Fact(stringResource(R.string.fact_break), pluralStringResource(R.plurals.days, a.longestBreak, a.longestBreak))
-            a.daysSinceLast?.let {
-                Fact(stringResource(R.string.fact_since), if (it == 0) stringResource(R.string.today) else pluralStringResource(R.plurals.days_ago, it, it))
+        if (a.total > 0) {
+            Card(stringResource(R.string.analysis_part), stringResource(R.string.analysis_unit_start)) {
+                Bars(PartOfDay.entries.map { stringResource(it.label) to (a.byPart[it] ?: 0) })
+            }
+            Card(stringResource(R.string.analysis_weekday), stringResource(R.string.analysis_unit_days)) {
+                Bars(a.painDaysByWeekday.map { (d, n) -> d.getDisplayName(TextStyle.FULL, locale).capitalized(locale) to n })
+            }
+            Card(stringResource(R.string.analysis_more)) {
+                a.averageDuration?.let { Fact(stringResource(R.string.fact_duration), it.text(res)) }
+                Fact(stringResource(R.string.fact_combined), stringResource(R.string.x_of_y, a.combined, a.total))
+                Fact(stringResource(R.string.fact_break), pluralStringResource(R.plurals.days, a.longestBreak, a.longestBreak))
+                a.daysSinceLast?.let {
+                    Fact(stringResource(R.string.fact_since), if (it == 0) stringResource(R.string.today) else pluralStringResource(R.plurals.days_ago, it, it))
+                }
             }
         }
         Text(stringResource(R.string.analysis_note), color = PT.FgText, fontSize = 13.sp, modifier = Modifier.background(PT.Fg.copy(alpha = PT.PanelAlpha)).padding(12.dp))
@@ -148,12 +152,11 @@ fun findings(a: Analysis, res: Resources, locale: Locale, advice: Boolean = true
             },
         )
     }
-    if (a.total == 0) return@buildList
     if (a.strengthGiven >= MIN_FOR_PATTERN) add(res.getString(R.string.find_strong, a.byStrength[Strength.STRONG] ?: 0, a.strengthGiven))
     a.previousStrongDays?.let { add(res.getString(R.string.find_strong_before, a.strongDays, it)) }
     if (a.medicineDays > 0) add(res.getString(R.string.find_medicine, a.medicineDays, a.observedDays))
     val clear = a.clearMeal
-    if (advice || a.mealGiven >= MIN_FOR_PATTERN) add(
+    if (a.total > 0 && (advice || a.mealGiven >= MIN_FOR_PATTERN)) add(
         when {
             a.mealGiven < MIN_FOR_PATTERN -> res.getString(R.string.find_meal_few, MIN_FOR_PATTERN, a.mealGiven)
             clear == Meal.BEFORE -> res.getString(R.string.find_meal_before, a.byMeal[clear] ?: 0, a.mealGiven)

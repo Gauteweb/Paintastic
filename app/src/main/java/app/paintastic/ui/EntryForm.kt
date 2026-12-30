@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,6 +76,7 @@ class EntryFormState(
     date: MutableState<LocalDate>, start: MutableState<LocalTime>, end: MutableState<LocalTime>,
     symptoms: MutableState<ArrayList<Symptom>>, meal: MutableState<Meal?>, note: MutableState<String>,
     strength: MutableState<Strength?>, medicine: MutableState<String>, helped: MutableState<Helped?>,
+    onlyMedicine: MutableState<Boolean>,
 ) {
     var date by date
     var start by start
@@ -86,10 +88,14 @@ class EntryFormState(
     var medicine by medicine
     var helped by helped
 
+    /** Medisin uten å ha vondt. Da gjelder bare dag, ett klokkeslett, notat og medisin. */
+    var onlyMedicine by onlyMedicine
+
     /** [entry] med det som er fylt ut her. */
     fun applyTo(entry: PainEntry) = entry.copy(
-        date = date, start = start, end = end, symptoms = chosen, meal = meal, note = note.trim(), strength = strength,
-        medicine = medicine.trim(), helped = helped.takeIf { medicine.isNotBlank() },
+        date = date, start = start, end = if (onlyMedicine) start else end, symptoms = chosen,
+        meal = meal.takeUnless { onlyMedicine }, note = note.trim(), strength = strength.takeUnless { onlyMedicine },
+        medicine = medicine.trim(), helped = helped.takeIf { medicine.isNotBlank() && !onlyMedicine },
     )
 
     /** Tømmer skjemaet etter lagring. Dag og tidsrom blir stående. */
@@ -100,11 +106,12 @@ class EntryFormState(
         strength = null
         medicine = ""
         helped = null
+        onlyMedicine = false
     }
 
     /** En plage kan bli skjult i innstillingene mens den er krysset av. */
-    val chosen: Set<Symptom> get() = symptoms.filter { it in SymptomNames.visible }.toSet()
-    val valid: Boolean get() = chosen.isNotEmpty() && start != end
+    val chosen: Set<Symptom> get() = if (onlyMedicine) emptySet() else symptoms.filter { it in SymptomNames.visible }.toSet()
+    val valid: Boolean get() = if (onlyMedicine) medicine.isNotBlank() else chosen.isNotEmpty() && start != end
 }
 
 /** Husker skjemaet, og starter på nytt fra [initial] når [key] endres. */
@@ -119,6 +126,7 @@ fun rememberEntryForm(key: Any, initial: PainEntry) = EntryFormState(
     rememberSaveable(key) { mutableStateOf(initial.strength) },
     rememberSaveable(key) { mutableStateOf(initial.medicine) },
     rememberSaveable(key) { mutableStateOf(initial.helped) },
+    rememberSaveable(key) { mutableStateOf(initial.onlyMedicine) },
 )
 
 /** Feltene i en registrering, både for en ny og når en gammel endres. [medicines] er forslag, [buttons] kommer nederst. */
@@ -127,21 +135,29 @@ fun EntryForm(form: EntryFormState, today: LocalDate, medicines: List<String>, b
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     when (picker) {
         Picker.DATE -> DateDialog(form.date, today, onPick = { form.date = it; picker = null }, onDismiss = { picker = null })
-        Picker.START -> TimeDialog(R.string.time_from_title, form.start, { form.start = it; picker = null }) { picker = null }
+        Picker.START -> TimeDialog(if (form.onlyMedicine) R.string.medicine_when else R.string.time_from_title, form.start, { form.start = it; picker = null }) { picker = null }
         Picker.END -> TimeDialog(R.string.time_to_title, form.end, { form.end = it; picker = null }) { picker = null }
         null -> Unit
     }
     Panel {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionTitle(stringResource(R.string.what_hurts))
+            // Tar imot fokus når appen åpnes. Ellers får notatfeltet det, og skjemaet ruller ned dit
+            SectionTitle(stringResource(R.string.what_hurts), Modifier.focusTarget())
             SymptomNames.visible.forEach { s ->
-                SymptomBox(s, s in form.symptoms) { on ->
+                CheckRow(s.displayName(), s in form.symptoms, s) { on ->
                     form.symptoms = ArrayList(if (on) form.symptoms + s else form.symptoms - s)
+                    if (on) form.onlyMedicine = false
                 }
             }
+            CheckRow(stringResource(R.string.only_medicine), form.onlyMedicine) { on ->
+                form.onlyMedicine = on
+                if (on) form.symptoms = arrayListOf()
+            }
 
-            SectionTitle(stringResource(R.string.which_strength), Modifier.padding(top = 8.dp))
-            Options(Strength.entries, form.strength, { it.label }) { form.strength = it }
+            if (!form.onlyMedicine) {
+                SectionTitle(stringResource(R.string.which_strength), Modifier.padding(top = 8.dp))
+                Options(Strength.entries, form.strength, { it.label }) { form.strength = it }
+            }
 
             SectionTitle(stringResource(R.string.which_day), Modifier.padding(top = 8.dp))
             PButton(form.date.dayText(appLocale()), { picker = Picker.DATE }, Modifier.fillMaxWidth(), icon = Icons.Filled.CalendarMonth)
@@ -153,27 +169,32 @@ fun EntryForm(form: EntryFormState, today: LocalDate, medicines: List<String>, b
                 )
             }
 
-            SectionTitle(stringResource(R.string.which_time), Modifier.padding(top = 8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PButton(stringResource(R.string.time_from, form.start.clockText()), { picker = Picker.START }, Modifier.weight(1f), icon = Icons.Filled.Schedule)
-                PButton(stringResource(R.string.time_to, form.end.clockText()), { picker = Picker.END }, Modifier.weight(1f), icon = Icons.Filled.Schedule)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Preset.entries.forEach { p ->
-                    PButton(
-                        stringResource(p.label), { form.start = p.start; form.end = p.end }, Modifier.weight(1f),
-                        filled = form.start == p.start && form.end == p.end, compact = true,
-                    )
+            if (form.onlyMedicine) {
+                SectionTitle(stringResource(R.string.medicine_when), Modifier.padding(top = 8.dp))
+                PButton(form.start.clockText(), { picker = Picker.START }, Modifier.fillMaxWidth(), icon = Icons.Filled.Schedule)
+            } else {
+                SectionTitle(stringResource(R.string.which_time), Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PButton(stringResource(R.string.time_from, form.start.clockText()), { picker = Picker.START }, Modifier.weight(1f), icon = Icons.Filled.Schedule)
+                    PButton(stringResource(R.string.time_to, form.end.clockText()), { picker = Picker.END }, Modifier.weight(1f), icon = Icons.Filled.Schedule)
                 }
-            }
-            if (form.start == form.end) {
-                Text(stringResource(R.string.same_time), color = PT.Text)
-            } else if (form.end < form.start && form.end != LocalTime.MIDNIGHT) {
-                Text(stringResource(R.string.next_day), color = PT.Muted)
-            }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Preset.entries.forEach { p ->
+                        PButton(
+                            stringResource(p.label), { form.start = p.start; form.end = p.end }, Modifier.weight(1f),
+                            filled = form.start == p.start && form.end == p.end, compact = true,
+                        )
+                    }
+                }
+                if (form.start == form.end) {
+                    Text(stringResource(R.string.same_time), color = PT.Text)
+                } else if (form.end < form.start && form.end != LocalTime.MIDNIGHT) {
+                    Text(stringResource(R.string.next_day), color = PT.Muted)
+                }
 
-            SectionTitle(stringResource(R.string.which_meal), Modifier.padding(top = 8.dp))
-            Options(Meal.entries, form.meal, { it.label }) { form.meal = it }
+                SectionTitle(stringResource(R.string.which_meal), Modifier.padding(top = 8.dp))
+                Options(Meal.entries, form.meal, { it.label }) { form.meal = it }
+            }
 
             SectionTitle(stringResource(R.string.note_title), Modifier.padding(top = 8.dp))
             OutlinedTextField(
@@ -187,7 +208,7 @@ fun EntryForm(form: EntryFormState, today: LocalDate, medicines: List<String>, b
                 colors = ptFieldColors(),
             )
 
-            SectionTitle(stringResource(R.string.which_medicine), Modifier.padding(top = 8.dp))
+            SectionTitle(stringResource(if (form.onlyMedicine) R.string.which_medicine_required else R.string.which_medicine), Modifier.padding(top = 8.dp))
             OutlinedTextField(
                 value = form.medicine,
                 onValueChange = { form.medicine = it.take(MAX_MEDICINE) },
@@ -205,7 +226,7 @@ fun EntryForm(form: EntryFormState, today: LocalDate, medicines: List<String>, b
                     suggestions.forEach { m -> PButton(m, { form.medicine = m }, compact = true) }
                 }
             }
-            if (form.medicine.isNotBlank()) {
+            if (form.medicine.isNotBlank() && !form.onlyMedicine) {
                 Text(stringResource(R.string.did_help), color = PT.Text)
                 Options(Helped.entries, form.helped, { it.label }) { form.helped = it }
             }
@@ -223,9 +244,9 @@ private fun <T> Options(all: List<T>, chosen: T?, label: (T) -> Int, onChoose: (
     }
 }
 
-/** Avkrysning i Feditastic-stil: ramme som blir tydelig, og en hake, når den er valgt. */
+/** Avkrysning i Feditastic-stil: ramme som blir tydelig, og en hake, når den er valgt. Fargen til [symptom] vises foran. */
 @Composable
-private fun SymptomBox(symptom: Symptom, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun CheckRow(label: String, checked: Boolean, symptom: Symptom? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -236,9 +257,9 @@ private fun SymptomBox(symptom: Symptom, checked: Boolean, onChange: (Boolean) -
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Swatch(symptom, 14.dp)
+        if (symptom != null) Swatch(symptom, 14.dp)
         Text(
-            symptom.displayName(), color = PT.Text,
+            label, color = PT.Text,
             fontWeight = if (checked) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.weight(1f),
         )

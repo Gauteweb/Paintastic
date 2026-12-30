@@ -113,8 +113,12 @@
     <string name="edit_title">Endre registrering</string>
     <string name="reminder_info">Du får ingen påminnelse på dager du allerede har registrert noe.</string>
     <string name="backup_title">Sikkerhetskopi</string>
-    <string name="backup_info">Registreringene finnes bare på denne telefonen. Lagre en kopi for å kunne hente dem tilbake, eller for å flytte dem til en annen telefon. Navnene og fargene på plagene blir med.\n\nFilen er ikke kryptert, så legg den et sted bare du har tilgang til.</string>
+    <string name="backup_info">Registreringene finnes bare på denne telefonen. Lagre en kopi for å kunne hente dem tilbake, eller for å flytte dem til en annen telefon. Navnene og fargene på plagene blir med.\n\nFilen er ikke kryptert, så legg den et sted bare du har tilgang til.\n\nLigger kopien i Google Disk, trykker du «Hent inn» og velger Disk i menyen øverst til venstre.</string>
     <string name="backup_save">Lagre kopi</string>
+    <string name="backup_where">Hvor vil du lagre kopien?</string>
+    <string name="backup_phone">På telefonen</string>
+    <string name="backup_drive">Google Disk</string>
+    <string name="backup_drive_info">Google Disk åpnes, og der velger du konto og mappe. Kopien inneholder alt du har registrert, også notatene.</string>
     <string name="backup_open">Hent inn</string>
     <string name="backup_saved">Sikkerhetskopien er lagret</string>
     <string name="restore_title">Hente inn sikkerhetskopien?</string>
@@ -193,6 +197,10 @@
     <string name="strength_strong">Sterk</string>
     <string name="medicine_title">Medisin</string>
     <string name="which_medicine">Medisin (valgfritt)</string>
+    <string name="only_medicine">Ikke vondt, bare medisin</string>
+    <string name="no_pain">Ikke vondt</string>
+    <string name="which_medicine_required">Hvilken medisin?</string>
+    <string name="medicine_when">Når tok du den?</string>
     <string name="medicine_hint">For eksempel Paracet 1 g</string>
     <string name="did_help">Hjalp det?</string>
     <string name="helped_yes">Ja</string>
@@ -206,6 +214,10 @@
     <string name="strength_line">Styrke: %1$s</string>
     <string name="chart_count">Antall</string>
     <string name="chart_strength_caption">Sterkeste den dagen. En liten strek betyr at styrken ikke er oppgitt.</string>
+    <string name="chart_medicine_caption">Registreringer med medisin per dag</string>
+    <string name="days_with_medicine">Medisin %1$d av %2$d dager</string>
+    <string name="day_no_medicine">Ingen medisin registrert denne dagen.</string>
+    <string name="period_no_medicine">Ingen medisin registrert i denne perioden.</string>
     <string name="strong_days">Sterke smerter</string>
     <string name="medicine_days">Dager med medisin</string>
     <string name="medicine_helped_unit">Om den hjalp, antall registreringer</string>
@@ -217,7 +229,7 @@
     <string name="history_more">Vis flere</string>
     <string name="info_button">Om appen</string>
     <string name="info_title">Hva kan du bruke Paintastic til?</string>
-    <string name="info_register">Noter når du har vondt i hodet, magen eller andre steder. Velg dag og tidsrom, og gjerne styrke, måltid, medisin og et notat.</string>
+    <string name="info_register">Noter når du har vondt i hodet, magen eller andre steder. Velg dag og tidsrom, og gjerne styrke, måltid, medisin og et notat. Du kan også registrere medisin uten å ha hatt vondt.</string>
     <string name="info_charts_title">Uke og Måned</string>
     <string name="info_charts">Se hvor ofte du har vondt, og hvor sterkt. Trykk på en dag i grafen for å se, endre eller slette registreringene.</string>
     <string name="info_analysis">Finn mønstre, for eksempel om det oftest kommer etter måltid, og om medisinen hjelper. Her kan du også lage en PDF-rapport til legen eller spørre en KI-tjeneste.</string>

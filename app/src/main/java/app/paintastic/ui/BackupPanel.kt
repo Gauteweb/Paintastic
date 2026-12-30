@@ -1,6 +1,9 @@
 package app.paintastic.ui
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,7 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import app.paintastic.R
@@ -40,8 +46,16 @@ import app.paintastic.data.newerThan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.time.LocalDate
+
+private const val DRIVE = "com.google.android.apps.docs"
+
+/** Kopien som sist ble gitt til Google Disk. Den må ligge her til Disk har lest den. */
+fun backupFolder(context: Context) = File(context.cacheDir, "backup")
+
+private fun driveIntent() = Intent(Intent.ACTION_SEND).setType("application/json").setPackage(DRIVE)
 
 /** Lagre alt til en fil brukeren selv plasserer, og hente det inn igjen. Telefonens filvelger gjør at det ikke trengs tillatelser. */
 @Composable
@@ -62,6 +76,43 @@ fun BackupPanel(store: EntryStore, onRestored: () -> Unit, onErased: () -> Unit)
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
+    val fileName = "Paintastic-${LocalDate.now()}.json"
+    val hasDrive = remember { context.packageManager.queryIntentActivities(driveIntent(), 0).isNotEmpty() }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+
+    /** Åpner opplastingen i Disk-appen. Den sier selv fra når filen er lastet opp; vi får ikke vite det. */
+    fun toDrive() = scope.launch {
+        val text = currentBackup(store).encode()
+        try {
+            val uri = withContext(Dispatchers.IO) {
+                val folder = backupFolder(context)
+                folder.deleteRecursively() // bare den siste kopien blir liggende
+                folder.mkdirs()
+                val file = File(folder, fileName)
+                file.writeText(text)
+                FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            }
+            val send = driveIntent().putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, fileName)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newRawUri(null, uri)
+            context.startActivity(send)
+        } catch (e: IOException) {
+            Toast.makeText(context, R.string.save_failed, Toast.LENGTH_LONG).show()
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.save_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    if (choosing) {
+        PDialog(title = stringResource(R.string.backup_where), confirm = null, onConfirm = {}, onDismiss = { choosing = false }) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PButton(stringResource(R.string.backup_phone), { choosing = false; save.launch(fileName) }, Modifier.fillMaxWidth(), icon = Icons.Filled.PhoneAndroid)
+                PButton(stringResource(R.string.backup_drive), { choosing = false; toDrive() }, Modifier.fillMaxWidth(), icon = Icons.Filled.CloudUpload)
+                Text(stringResource(R.string.backup_drive_info), color = PT.FgText)
+            }
+        }
+    }
+
     // Alle filtyper: noen lagringstjenester kjenner ikke igjen JSON
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -139,7 +190,7 @@ fun BackupPanel(store: EntryStore, onRestored: () -> Unit, onErased: () -> Unit)
             SectionTitle(stringResource(R.string.backup_title))
             Text(stringResource(R.string.backup_info), color = PT.FgText)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PButton(stringResource(R.string.backup_save), { save.launch("Paintastic-${LocalDate.now()}.json") }, Modifier.weight(1f))
+                PButton(stringResource(R.string.backup_save), { if (hasDrive) choosing = true else save.launch(fileName) }, Modifier.weight(1f))
                 PButton(stringResource(R.string.backup_open), { open.launch(arrayOf("*/*")) }, Modifier.weight(1f))
             }
             PButton(stringResource(R.string.erase_button), { erasing = true }, Modifier.fillMaxWidth(), icon = Icons.Filled.Delete)
@@ -153,6 +204,7 @@ fun eraseAll(context: Context, store: EntryStore) {
     Settings.clear()
     Background.delete()
     reportFolder(context).deleteRecursively()
+    backupFolder(context).deleteRecursively()
     PT.background = null
     PT.choice = AppTheme.DEFAULT
     PT.fontSize = FontSize.fromId(null)

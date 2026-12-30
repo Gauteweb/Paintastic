@@ -49,8 +49,8 @@ fun askText(
 
     val lines = entries.sortedWith(compareByDescending<PainEntry> { it.date }.thenByDescending { it.start }).map { e ->
         listOfNotNull(
-            "${e.date} ${e.date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)} ${e.start.clockText()}–${e.end.clockText()}",
-            e.symptoms.sorted().mapNotNull { names[it] }.joinToString(),
+            "${e.date} ${e.date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)} ${e.timeText()}",
+            if (e.onlyMedicine) res.getString(R.string.no_pain) else e.symptoms.sorted().mapNotNull { names[it] }.joinToString(),
             e.strength?.let { res.getString(R.string.strength_line, res.getString(it.label)) },
             e.meal?.let { res.getString(it.label) },
             e.medicineText(res),

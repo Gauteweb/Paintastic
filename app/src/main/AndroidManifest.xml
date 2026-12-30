@@ -16,6 +16,8 @@
         <package android:name="com.google.android.apps.bard" />
         <package android:name="com.microsoft.copilot" />
         <package android:name="ai.perplexity.app.android" />
+        <!-- Google Disk, for sikkerhetskopien i BackupPanel.kt -->
+        <package android:name="com.google.android.apps.docs" />
     </queries>
 
     <application
@@ -38,7 +40,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Gir appen man deler rapporten med, tilgang til akkurat den filen -->
+        <!-- Gir appen man deler rapporten eller sikkerhetskopien med, tilgang til akkurat den filen -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

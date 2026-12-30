@@ -14,11 +14,12 @@ and for seeing whether there is a pattern. The app has an English and a Norwegia
   and for night, morning, afternoon and evening.
 - Optionally note how strong it was, whether it came before or after a meal, what medicine you took and whether it
   helped, and add a note of your own.
+- Medicine taken without being in pain can be logged too. It counts as medicine use, not as a day with pain.
 - "Show history" lists your latest entries, ten at first, and lets you edit or delete them. You can
   also do that from a day in the charts.
 
 **Charts and analysis**
-- Week and month charts show the number of symptoms per day, or how strong the pain was. Tap a day to see and edit its entries.
+- Week and month charts show the number of symptoms per day, how strong the pain was, or only your medicine. Tap a day to see and edit its entries.
 - The Analysis tab shows how often you have been in pain, whether it tends to come before or after meals, the time of
   day, the day of the week, strength, medicine, average duration and the longest break. A pattern is only mentioned when there are enough
   entries to back it up.
@@ -30,7 +31,7 @@ and for seeing whether there is a pattern. The app has an English and a Norwegia
   Claude, Mistral, ChatGPT, Gemini, Copilot, Perplexity or any other app that accepts text.
 
 **Backup**
-- Save everything to a file and restore it later, or on another phone. Restoring adds to what is on the phone and
+- Save everything to a file on the phone or in Google Drive, and restore it later, or on another phone. Restoring adds to what is on the phone and
   never deletes anything.
 - "Delete all data" in the settings resets the app completely.
 

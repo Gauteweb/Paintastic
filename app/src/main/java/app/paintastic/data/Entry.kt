@@ -44,8 +44,9 @@ enum class Helped(@StringRes val label: Int, @StringRes val text: Int) {
     NO(R.string.helped_no, R.string.helped_no_text),
 }
 
-/** Registreringene med bare plagene i [visible]. De som da ikke har noen igjen, utelates. */
+/** Registreringene med bare plagene i [visible]. De som da ikke har noen igjen, utelates, men ikke de som er bare medisin. */
 fun List<PainEntry>.onlyShowing(visible: List<Symptom>): List<PainEntry> = mapNotNull { e ->
+    if (e.onlyMedicine) return@mapNotNull e
     val left = e.symptoms.filterTo(mutableSetOf()) { it in visible }
     if (left.isEmpty()) null else e.copy(symptoms = left)
 }
@@ -56,6 +57,7 @@ data class PainEntry(
     @Serializable(DateSerializer::class) val date: LocalDate,
     @Serializable(TimeSerializer::class) val start: LocalTime,
     @Serializable(TimeSerializer::class) val end: LocalTime,
+    /** Tom når det bare ble tatt medisin, uten å ha vondt. Da er [start] og [end] like. */
     val symptoms: Set<Symptom>,
     /** null = ikke oppgitt, også for registreringer fra før valget fantes. */
     val meal: Meal? = null,
@@ -69,7 +71,10 @@ data class PainEntry(
     /** Når den sist ble endret (millisekunder), 0 = aldri. Avgjør hvilken som er nyest når en sikkerhetskopi hentes inn. */
     val edited: Long = 0,
     val id: String = UUID.randomUUID().toString(),
-)
+) {
+    /** Medisin tatt uten å ha vondt. Teller ikke som smerte noe sted. */
+    val onlyMedicine: Boolean get() = symptoms.isEmpty() && medicine.isNotEmpty()
+}
 
 object DateSerializer : KSerializer<LocalDate> {
     override val descriptor = PrimitiveSerialDescriptor("LocalDate", PrimitiveKind.STRING)
